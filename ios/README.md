@@ -4,6 +4,8 @@ This is a native SwiftUI remote for Webmote. The TV continues to host the Webmot
 
 The minimal app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
 
+![DreamOS Remote 2.0 simulator preview](releases/DreamOSRemote-v2.0-preview.png)
+
 ![DreamOS Remote app icon](DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png)
 
 The remote page and pairing API remain the ones served by Webmote. On first launch, enter the address shown on the TV (for example, `192.168.1.20:8080`). The phone and TV must be on the same local network. Pair with the PIN shown by Webmote. The app stores the address locally on the iPhone.
@@ -12,7 +14,7 @@ The remote page and pairing API remain the ones served by Webmote. On first laun
 
 The repository includes a macOS GitHub Actions workflow at `.github/workflows/ios-unsigned-ipa.yml`. Run **Build unsigned iOS IPA** from the Actions tab. It creates an unsigned `.ipa` artifact that can be signed for your device with your chosen sideloading/signing tool. This artifact is not ready to install until signed and provisioned.
 
-The latest unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS). See the GitHub Releases page for the paired TV-host APK required for brightness and HDMI 1 controls.
+The latest unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS). See the [GitHub Releases page](https://github.com/ibeythedon/DREAM_OS-for-android-Tvs/releases) for the paired TV-host APK required for brightness and HDMI 1 controls.
 
 The workflow uses macOS, Xcode, and XcodeGen because Apple does not provide Xcode or iOS SDK tooling for Windows. To build locally, install Xcode and XcodeGen on a Mac, then:
 
