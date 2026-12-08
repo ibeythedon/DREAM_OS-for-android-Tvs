@@ -47,14 +47,11 @@ struct RemoteControlView: View {
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
             let scale = min(1.16, max(0.72, usableHeight / 720))
             let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.26), 190 * scale)
-            let screenHeight = UIScreen.main.bounds.height
-            let viewTop = geometry.frame(in: .global).minY
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
                     header(scale: scale)
                         .frame(height: 84 * scale)
-                        .background(model.isSimulatorPreview ? Color.red.opacity(0.55) : .clear)
                     if model.needsPairing {
                         pairingPanel
                             .frame(maxHeight: .infinity)
@@ -75,15 +72,6 @@ struct RemoteControlView: View {
                 .padding(.top, topInset + 4 * scale)
                 .padding(.bottom, bottomInset + 4 * scale)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-            }
-            .overlay(alignment: .topLeading) {
-                if model.isSimulatorPreview {
-                    Text("view=\(Int(geometry.size.width))x\(Int(geometry.size.height)) screen=\(Int(UIScreen.main.bounds.width))x\(Int(screenHeight)) native=\(Int(UIScreen.main.nativeBounds.width))x\(Int(UIScreen.main.nativeBounds.height)) ns=\(Int(UIScreen.main.nativeScale * 100)) y=\(Int(viewTop)) inset=\(Int(topInset))")
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.yellow)
-                        .padding(4)
-                        .background(.black.opacity(0.8))
-                }
             }
         }
         .ignoresSafeArea(.container, edges: .vertical)
