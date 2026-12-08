@@ -56,7 +56,7 @@ jobs:
           app_path="ios/DreamOSRemote/simulator-build/Build/Products/Debug-iphonesimulator/DreamOS Remote.app"
           test -d "$app_path"
           xcrun simctl install "$device_id" "$app_path"
-          xcrun simctl launch "$device_id" com.dreamos.webmote -tvAddress http://127.0.0.1:1
+          xcrun simctl launch "$device_id" com.dreamos.webmote -tvAddress http://127.0.0.1:1 -dreamOSSimulatorPreview YES
           sleep 3
           mkdir -p out
           xcrun simctl io "$device_id" screenshot out/remote-simulator.png

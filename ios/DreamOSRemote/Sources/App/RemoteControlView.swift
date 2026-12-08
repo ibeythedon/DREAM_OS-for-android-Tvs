@@ -83,6 +83,7 @@ struct RemoteControlView: View {
         }
         .task {
             await model.start()
+            guard !model.isSimulatorPreview else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
                 if !Task.isCancelled { await model.refresh() }
@@ -731,6 +732,7 @@ private final class RemoteControlModel: ObservableObject {
 
     private let baseURL: URL
     private let activity: RemoteActivityManager
+    let isSimulatorPreview: Bool
     private var key: String?
     private var volumeTask: Task<Void, Never>?
 
@@ -742,6 +744,15 @@ private final class RemoteControlModel: ObservableObject {
     init(baseURL: URL, activity: RemoteActivityManager) {
         self.baseURL = baseURL
         self.activity = activity
+        #if DEBUG
+        isSimulatorPreview = ProcessInfo.processInfo.arguments.contains("-dreamOSSimulatorPreview")
+        #else
+        isSimulatorPreview = false
+        #endif
+        if isSimulatorPreview {
+            currentApp = "Simulator Preview"
+            return
+        }
         if let saved = TVConnectionStore.load(), saved.baseURL.host == baseURL.host, saved.baseURL.port == baseURL.port {
             key = saved.key
         } else {
@@ -750,6 +761,10 @@ private final class RemoteControlModel: ObservableObject {
     }
 
     func start() async {
+        if isSimulatorPreview {
+            needsPairing = false
+            return
+        }
         guard key != nil else {
             needsPairing = true
             currentApp = "Pairing needed"
