@@ -12,6 +12,8 @@ The remote page and pairing API remain the ones served by Webmote. On first laun
 
 The repository includes a macOS GitHub Actions workflow at `.github/workflows/ios-unsigned-ipa.yml`. Run **Build unsigned iOS IPA** from the Actions tab. It creates an unsigned `.ipa` artifact that can be signed for your device with your chosen sideloading/signing tool. This artifact is not ready to install until signed and provisioned.
 
+The current unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS).
+
 The workflow uses macOS, Xcode, and XcodeGen because Apple does not provide Xcode or iOS SDK tooling for Windows. To build locally, install Xcode and XcodeGen on a Mac, then:
 
 ```sh
