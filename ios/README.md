@@ -1,6 +1,6 @@
 # DreamOS Remote for iPhone
 
-This native iOS shell opens Webmote's existing TV-hosted remote in a full-screen `WKWebView`. The TV keeps hosting the interface; this app does not run a remote service in the background. It adds UIKit selection haptics for remote commands and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
+This is a native SwiftUI remote for Webmote. The TV continues to host the Webmote service; the iPhone draws its own size-aware black remote interface and calls the paired TV's local API for keys, volume, apps, and status. It adds strong command haptics and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
 
 The minimal app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
 
@@ -34,6 +34,6 @@ The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` s
 - On iOS 17 and newer, expand the Dynamic Island to use the volume down/up buttons. These send the paired Webmote volume command over the local network; the pairing key stays in the iPhone Keychain and is not stored in Live Activity data.
 - The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
 - The native app hides browser chrome, keeps iOS status indicators visible, and respects display cutouts and home-indicator safe areas.
-- The remote view uses a circular directional pad with tappable arrow buttons and a center OK control, plus the page's swipe gestures. Its quick dock only shows Netflix, YouTube, or Prime Video when the paired TV reports that app as installed.
-- The bottom bar reuses the working Remote, Apps, Keyboard, and Settings actions. Source selection, channel-list, and cast shortcuts are not exposed because the current Webmote service has no corresponding remote actions.
+- The remote view uses a circular directional pad with tappable arrows and a center OK control, plus directional swipes. The shortcut row only shows Netflix, YouTube, or Prime Video when the paired TV reports that app as installed; app icons sit on black tiles and fall back to a letter mark if unavailable.
+- The bottom bar includes Remote, Apps, Keyboard, and Settings. Source selection, channel-list, and cast shortcuts are not shown because the current Webmote service has no corresponding remote actions.
 - Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.

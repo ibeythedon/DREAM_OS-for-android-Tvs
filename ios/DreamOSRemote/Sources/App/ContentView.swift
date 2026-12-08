@@ -21,16 +21,14 @@ struct ContentView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let url = tvURL, !showAddressEntry {
-                WebRemoteView(url: url, activity: activity)
+                RemoteControlView(url: url, activity: activity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea(.all)
             } else {
                 addressEntry
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
-        .ignoresSafeArea(.all)
         .statusBarHidden(false)
         .persistentSystemOverlays(.hidden)
         .onAppear {

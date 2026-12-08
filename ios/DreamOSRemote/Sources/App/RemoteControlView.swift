@@ -1,0 +1,741 @@
+import SwiftUI
+import UIKit
+
+private enum RemotePalette {
+    static let black = Color.black
+    static let panel = Color(red: 0.055, green: 0.055, blue: 0.065)
+    static let button = Color(red: 0.085, green: 0.085, blue: 0.10)
+    static let buttonPressed = Color(red: 0.16, green: 0.16, blue: 0.18)
+    static let line = Color.white.opacity(0.14)
+    static let text = Color(red: 0.96, green: 0.96, blue: 0.98)
+    static let muted = Color(red: 0.62, green: 0.62, blue: 0.66)
+    static let accent = Color(red: 0.22, green: 0.65, blue: 1.0)
+    static let green = Color(red: 0.22, green: 0.82, blue: 0.48)
+}
+
+private enum RemoteTab: String, CaseIterable {
+    case remote = "Remote"
+    case apps = "Apps"
+    case keyboard = "Keyboard"
+    case settings = "Settings"
+
+    var symbol: String {
+        switch self {
+        case .remote: return "rectangle.portrait"
+        case .apps: return "square.grid.2x2"
+        case .keyboard: return "keyboard"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+struct RemoteControlView: View {
+    @StateObject private var model: RemoteControlModel
+    @State private var selectedTab: RemoteTab = .remote
+    @State private var showKeyboard = false
+
+    init(url: URL, activity: RemoteActivityManager) {
+        _model = StateObject(wrappedValue: RemoteControlModel(baseURL: url, activity: activity))
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let padSize = min(min(geometry.size.width * 0.60, geometry.size.height * 0.30), 248)
+            ZStack {
+                RemotePalette.black.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    header
+                    if model.needsPairing {
+                        pairingPanel
+                            .frame(maxHeight: .infinity)
+                    } else if selectedTab == .apps {
+                        appsPage
+                            .frame(maxHeight: .infinity)
+                    } else {
+                        remotePage(padSize: padSize)
+                            .frame(maxHeight: .infinity)
+                    }
+                    bottomNavigation
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 5)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showKeyboard) {
+            RemoteKeyboardSheet(model: model)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .task {
+            await model.start()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if !Task.isCancelled { await model.refresh() }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Button { model.send("power") } label: {
+                Image(systemName: "power")
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(Color(red: 1, green: 0.60, blue: 0.68))
+                    .frame(width: 64, height: 64)
+                    .background(RemotePalette.button, in: Circle())
+                    .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Power")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.tvName)
+                    .font(.system(size: 18, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(RemotePalette.text)
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(model.isConnected ? RemotePalette.green : Color.gray)
+                        .frame(width: 8, height: 8)
+                    Text(model.isConnected ? model.currentApp : "Reconnecting…")
+                        .font(.system(size: 14))
+                        .lineLimit(1)
+                        .foregroundStyle(RemotePalette.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button { model.send("mute") } label: {
+                Image(systemName: model.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(RemotePalette.text)
+                    .frame(width: 54, height: 54)
+                    .background(RemotePalette.button, in: Circle())
+                    .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.isMuted ? "Unmute" : "Mute")
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .background(RemotePalette.panel, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+    }
+
+    private func remotePage(padSize: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 7)
+            directionPad(size: padSize)
+            Spacer(minLength: 10)
+            volumeReadout
+            controlRow
+                .padding(.top, 10)
+            Spacer(minLength: 10)
+            favoriteDock
+            Spacer(minLength: 9)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func directionPad(size: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .fill(RemotePalette.panel)
+                .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1.5))
+                .shadow(color: .white.opacity(0.025), radius: 2, y: 1)
+
+            directionButton("chevron.up", command: "up")
+                .frame(width: size * 0.34, height: size * 0.28)
+                .position(x: size / 2, y: size * 0.16)
+            directionButton("chevron.left", command: "left")
+                .frame(width: size * 0.28, height: size * 0.34)
+                .position(x: size * 0.16, y: size / 2)
+            directionButton("chevron.right", command: "right")
+                .frame(width: size * 0.28, height: size * 0.34)
+                .position(x: size * 0.84, y: size / 2)
+            directionButton("chevron.down", command: "down")
+                .frame(width: size * 0.34, height: size * 0.28)
+                .position(x: size / 2, y: size * 0.84)
+
+            Button { model.send("ok") } label: {
+                Text("OK")
+                    .font(.system(size: size * 0.085, weight: .medium))
+                    .foregroundStyle(RemotePalette.text)
+                    .frame(width: size * 0.36, height: size * 0.36)
+                    .background(RemotePalette.button, in: Circle())
+                    .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("OK")
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            let dx = value.translation.width
+            let dy = value.translation.height
+            guard hypot(dx, dy) > 30 else { return }
+            model.send(abs(dx) > abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"))
+        })
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Directional control")
+    }
+
+    private func directionButton(_ symbol: String, command: String) -> some View {
+        Button { model.send(command) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(RemotePalette.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(command.capitalized)
+    }
+
+    private var volumeReadout: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Volume \(model.volume) / \(max(model.maxVolume, 1))")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(RemotePalette.muted)
+                .monospacedDigit()
+            Slider(value: Binding(
+                get: { Double(model.volume) },
+                set: { model.previewVolume(Int($0.rounded())) }
+            ), in: 0...Double(max(model.maxVolume, 1)), onEditingChanged: { editing in
+                if !editing { model.setVolume(model.volume) }
+            })
+            .tint(.white)
+            .accessibilityLabel("TV volume")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var controlRow: some View {
+        HStack(spacing: 0) {
+            volumeRocker
+            Spacer(minLength: 8)
+            HStack(spacing: 12) {
+                circleCommand("arrow.uturn.backward", command: "back", label: "Back", diameter: 68)
+                circleCommand("house", command: "home", label: "Home", diameter: 68)
+            }
+            Spacer(minLength: 8)
+            playbackRocker
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 142)
+    }
+
+    private var volumeRocker: some View {
+        VStack(spacing: 4) {
+            rockerButton("plus", command: "vol_up", label: "Volume up")
+            Text("VOL")
+                .font(.system(size: 11, weight: .medium))
+                .tracking(1.1)
+                .foregroundStyle(RemotePalette.muted)
+            rockerButton("minus", command: "vol_down", label: "Volume down")
+        }
+        .frame(width: 70, height: 140)
+        .background(RemotePalette.button, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+    }
+
+    private var playbackRocker: some View {
+        Button { model.send("play_pause") } label: {
+            Image(systemName: "playpause.fill")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(RemotePalette.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play or pause")
+        .frame(width: 64, height: 126)
+        .background(RemotePalette.button, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+    }
+
+    private func rockerButton(_ symbol: String, command: String, label: String) -> some View {
+        Button { model.send(command) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(RemotePalette.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func circleCommand(_ symbol: String, command: String, label: String, diameter: CGFloat) -> some View {
+        Button { model.send(command) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(RemotePalette.text)
+                .frame(width: diameter, height: diameter)
+                .background(RemotePalette.button, in: Circle())
+                .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var favoriteDock: some View {
+        HStack(spacing: 9) {
+            ForEach(model.favoriteApps) { app in
+                appShortcut(app)
+            }
+            if model.favoriteApps.isEmpty {
+                Text(model.isConnected ? "No favorite apps found" : "Waiting for TV")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(RemotePalette.muted)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func appShortcut(_ app: TVApp) -> some View {
+        Button { model.launch(app) } label: {
+            HStack(spacing: 7) {
+                AppMark(app: app, image: model.icons[app.pkg], size: 36)
+                Text(app.shortLabel)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .foregroundStyle(RemotePalette.text)
+            }
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .padding(.horizontal, 5)
+            .background(Color.black, in: Capsule())
+            .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(app.label)")
+    }
+
+    private var appsPage: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                ForEach(model.apps) { app in
+                    Button { model.launch(app) } label: {
+                        VStack(spacing: 10) {
+                            AppMark(app: app, image: model.icons[app.pkg], size: 62)
+                                .frame(maxWidth: .infinity, minHeight: 96)
+                                .background(Color.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+                            Text(app.label)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(RemotePalette.text)
+                                .lineLimit(1)
+                        }
+                        .padding(10)
+                        .background(RemotePalette.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .task { await model.loadIcon(for: app) }
+                }
+            }
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+        }
+        .overlay {
+            if model.apps.isEmpty {
+                if model.appsLoaded {
+                    Text(model.isConnected ? "No apps found on this TV" : "Waiting for TV")
+                        .font(.system(size: 14))
+                        .foregroundStyle(RemotePalette.muted)
+                } else {
+                    ProgressView().tint(.white)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var pairingPanel: some View {
+        VStack(spacing: 15) {
+            Image(systemName: "tv")
+                .font(.system(size: 28))
+                .foregroundStyle(RemotePalette.text)
+            Text("Pair with \(model.tvName)")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(RemotePalette.text)
+            Text("Enter the PIN shown by Webmote on your TV.")
+                .font(.system(size: 14))
+                .foregroundStyle(RemotePalette.muted)
+                .multilineTextAlignment(.center)
+            TextField("6-digit PIN", text: $model.pin)
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .multilineTextAlignment(.center)
+                .font(.system(size: 24, weight: .medium, design: .rounded).monospacedDigit())
+                .tint(.white)
+                .padding(14)
+                .background(RemotePalette.button, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(RemotePalette.line, lineWidth: 1))
+            if let error = model.errorMessage {
+                Text(error).font(.system(size: 13)).foregroundStyle(.red).multilineTextAlignment(.center)
+            }
+            Button { Task { await model.pair() } } label: {
+                HStack(spacing: 8) {
+                    if model.isPairing { ProgressView().tint(.black) }
+                    Text(model.isPairing ? "Pairing…" : "Pair")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .foregroundStyle(.black)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(RemotePalette.text, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            }
+            .disabled(model.isPairing || model.pin.count < 4)
+            .buttonStyle(.plain)
+        }
+        .padding(22)
+        .frame(maxWidth: 380)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var bottomNavigation: some View {
+        HStack(spacing: 3) {
+            ForEach(RemoteTab.allCases, id: \.self) { tab in
+                Button {
+                    switch tab {
+                    case .remote:
+                        selectedTab = .remote
+                    case .apps:
+                        selectedTab = .apps
+                        Task { await model.loadApps() }
+                    case .keyboard:
+                        showKeyboard = true
+                    case .settings:
+                        model.send("settings")
+                    }
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 20, weight: .medium))
+                        Text(tab.rawValue)
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(selectedTab == tab ? RemotePalette.accent : RemotePalette.muted)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(selectedTab == tab ? Color.white.opacity(0.055) : .clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(5)
+        .background(RemotePalette.panel, in: Capsule())
+        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+    }
+}
+
+private struct AppMark: View {
+    let app: TVApp
+    let image: UIImage?
+    var size: CGFloat
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size * 0.12)
+            } else {
+                Text(app.fallbackMark)
+                    .font(.system(size: size * 0.34, weight: .bold, design: .rounded))
+                    .foregroundStyle(RemotePalette.text)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .padding(4)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct RemoteKeyboardSheet: View {
+    @ObservedObject var model: RemoteControlModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Type on the TV")
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(RemotePalette.text)
+            TextField("Enter text", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.send)
+                .onSubmit { submit() }
+            Button("Send") { submit() }
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.black)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(RemotePalette.text, in: RoundedRectangle(cornerRadius: 15))
+            Spacer(minLength: 0)
+        }
+        .padding(22)
+        .padding(.top, 12)
+        .background(RemotePalette.black.ignoresSafeArea())
+    }
+
+    private func submit() {
+        guard !text.isEmpty else { return }
+        model.sendText(text)
+        text = ""
+        dismiss()
+    }
+}
+
+private struct TVApp: Decodable, Identifiable {
+    let label: String
+    let pkg: String
+    var id: String { pkg }
+
+    var shortLabel: String {
+        if label.localizedCaseInsensitiveContains("prime") { return "Prime Video" }
+        if label.localizedCaseInsensitiveContains("youtube") { return "YouTube" }
+        if label.localizedCaseInsensitiveContains("netflix") { return "Netflix" }
+        return label
+    }
+
+    var fallbackMark: String {
+        if label.localizedCaseInsensitiveContains("netflix") { return "N" }
+        if label.localizedCaseInsensitiveContains("youtube") { return "▶" }
+        if label.localizedCaseInsensitiveContains("prime") { return "prime" }
+        return String(label.prefix(1)).uppercased()
+    }
+}
+
+private struct TVStatus: Decodable {
+    let tv: String?
+    let app: String?
+    let volume: Int?
+    let maxVolume: Int?
+    let muted: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case tv, app, volume, muted
+        case maxVolume = "max"
+    }
+}
+
+@MainActor
+private final class RemoteControlModel: ObservableObject {
+    @Published var tvName = "TCL Android TV"
+    @Published var currentApp = "Connecting…"
+    @Published var volume = 0
+    @Published var maxVolume = 100
+    @Published var isMuted = false
+    @Published var isConnected = false
+    @Published var needsPairing = false
+    @Published var pin = ""
+    @Published var errorMessage: String?
+    @Published var isPairing = false
+    @Published private(set) var apps: [TVApp] = []
+    @Published private(set) var icons: [String: UIImage] = [:]
+    @Published private(set) var appsLoaded = false
+
+    private let baseURL: URL
+    private let activity: RemoteActivityManager
+    private var key: String?
+    private var volumeTask: Task<Void, Never>?
+
+    var favoriteApps: [TVApp] {
+        let wanted: [(String, String)] = [("youtube", "YouTube"), ("netflix", "Netflix"), ("prime", "Prime Video")]
+        return wanted.compactMap { token, _ in apps.first { $0.label.localizedCaseInsensitiveContains(token) } }
+    }
+
+    init(baseURL: URL, activity: RemoteActivityManager) {
+        self.baseURL = baseURL
+        self.activity = activity
+        if let saved = TVConnectionStore.load(), saved.baseURL.host == baseURL.host, saved.baseURL.port == baseURL.port {
+            key = saved.key
+        } else {
+            needsPairing = true
+        }
+    }
+
+    func start() async {
+        guard key != nil else {
+            needsPairing = true
+            currentApp = "Pairing needed"
+            return
+        }
+        needsPairing = false
+        await refresh()
+        if isConnected { await loadApps() }
+    }
+
+    func refresh() async {
+        guard key != nil else { return }
+        do {
+            let (data, _) = try await request(path: ["api", "status"])
+            let status = try JSONDecoder().decode(TVStatus.self, from: data)
+            tvName = status.tv ?? tvName
+            currentApp = status.app ?? "Connected"
+            volume = status.volume ?? volume
+            maxVolume = max(1, status.maxVolume ?? maxVolume)
+            isMuted = status.muted ?? isMuted
+            isConnected = true
+            await activity.update(tvName: tvName, application: currentApp, volume: volume, maxVolume: maxVolume, connected: true)
+        } catch RemoteRequestError.unauthorized {
+            key = nil
+            TVConnectionStore.clear()
+            needsPairing = true
+            isConnected = false
+            currentApp = "Pairing needed"
+        } catch {
+            isConnected = false
+            currentApp = "Reconnecting…"
+            await activity.update(tvName: tvName, application: "Offline", volume: volume, maxVolume: maxVolume, connected: false)
+        }
+    }
+
+    func loadApps() async {
+        guard key != nil, !appsLoaded else { return }
+        do {
+            let (data, _) = try await request(path: ["api", "apps"])
+            apps = try JSONDecoder().decode([TVApp].self, from: data)
+            appsLoaded = true
+            for app in favoriteApps { await loadIcon(for: app) }
+        } catch RemoteRequestError.unauthorized {
+            await refresh()
+        } catch {
+            // Keep the remote usable when the TV app list is temporarily unavailable.
+        }
+    }
+
+    func loadIcon(for app: TVApp) async {
+        guard icons[app.pkg] == nil, key != nil else { return }
+        do {
+            let (data, _) = try await request(path: ["api", "icon", app.pkg + ".png"])
+            if let image = UIImage(data: data) { icons[app.pkg] = image }
+        } catch {
+            // The black tile falls back to a clean letter mark if the TV has no banner icon.
+        }
+    }
+
+    func pair() async {
+        guard pin.count >= 4 else { return }
+        isPairing = true
+        errorMessage = nil
+        do {
+            let (data, statusCode) = try await request(path: ["api", "pair"], method: "POST", body: ["pin": pin], includeKey: false, allowHTTPError: true)
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            guard statusCode == 200, let newKey = payload?["key"] as? String else {
+                errorMessage = payload?["error"] as? String ?? "Pairing failed. Check the PIN on the TV."
+                isPairing = false
+                return
+            }
+            key = newKey
+            _ = TVConnectionStore.save(baseURL: baseURL, key: newKey)
+            needsPairing = false
+            pin = ""
+            isPairing = false
+            await start()
+        } catch {
+            errorMessage = error.localizedDescription
+            isPairing = false
+        }
+    }
+
+    func send(_ command: String) {
+        guard key != nil else { return }
+        haptic()
+        Task {
+            do {
+                _ = try await request(path: ["api", "key"], method: "POST", body: ["key": command])
+                if command.hasPrefix("vol") || command == "mute" { await refresh() }
+            } catch RemoteRequestError.unauthorized {
+                await refresh()
+            } catch { }
+        }
+    }
+
+    func previewVolume(_ newValue: Int) {
+        volume = min(max(newValue, 0), max(maxVolume, 1))
+    }
+
+    func setVolume(_ newValue: Int) {
+        previewVolume(newValue)
+        volumeTask?.cancel()
+        haptic()
+        volumeTask = Task {
+            do {
+                try await Task.sleep(nanoseconds: 180_000_000)
+                _ = try await request(path: ["api", "volume"], method: "POST", body: ["level": volume])
+                await refresh()
+            } catch { }
+        }
+    }
+
+    func launch(_ app: TVApp) {
+        haptic()
+        Task {
+            do {
+                _ = try await request(path: ["api", "launch"], method: "POST", body: ["pkg": app.pkg])
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                await refresh()
+            } catch { }
+        }
+    }
+
+    func sendText(_ text: String) {
+        guard !text.isEmpty else { return }
+        haptic()
+        Task {
+            do { _ = try await request(path: ["api", "text"], method: "POST", body: ["text": text]) }
+            catch { }
+        }
+    }
+
+    private func request(path: [String], method: String = "GET", body: [String: Any]? = nil,
+                         includeKey: Bool = true, allowHTTPError: Bool = false) async throws -> (Data, Int) {
+        let url = path.reduce(baseURL) { $0.appendingPathComponent($1) }
+        var request = URLRequest(url: url, timeoutInterval: 9)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if includeKey, let key { request.setValue(key, forHTTPHeaderField: "X-Webmote-Key") }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw RemoteRequestError.invalidResponse }
+        if allowHTTPError { return (data, response.statusCode) }
+        if response.statusCode == 401 { throw RemoteRequestError.unauthorized }
+        guard (200..<300).contains(response.statusCode) else {
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            throw RemoteRequestError.server(response.statusCode, payload?["error"] as? String ?? "TV request failed.")
+        }
+        return (data, response.statusCode)
+    }
+
+    private func haptic() {
+        let feedback = UIImpactFeedbackGenerator(style: .heavy)
+        feedback.prepare()
+        feedback.impactOccurred(intensity: 0.85)
+    }
+}
+
+private enum RemoteRequestError: LocalizedError {
+    case unauthorized
+    case invalidResponse
+    case server(Int, String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unauthorized: return "Pair with the TV again."
+        case .invalidResponse: return "The TV returned an invalid response."
+        case let .server(code, message): return code == 429 ? "Too many attempts. Wait a moment and try again." : message
+        }
+    }
+}
