@@ -1,0 +1,727 @@
+diff --git a/README.md b/README.md
+index 42b7d98..29a2a67 100644
+--- a/README.md
++++ b/README.md
+@@ -58,7 +58,8 @@
+   <li><strong>Updates itself</strong> from this repository's releases, once a day. On Webmote's screen, <strong>Updates</strong> is Automatic, Notify only (checks, and Home Assistant shows the update, but installs only when you ask) or Off (never checks by itself). Silent on Android 12 and newer when installed with <code>install.sh</code>; elsewhere the TV asks once, only when you open Webmote's screen or ask for the update</li>
+   <li><strong>Apps sheet</strong>: every app on the TV with its banner; tap one to open it</li>
+   <li><strong>Keyboard</strong>: type on your phone and the text appears in the TV's focused search or text box, then Enter to search</li>
+-  <li><strong>Now playing</strong>: the TV's name, the app in front, and the volume, kept up to date</li>
++  <li><strong>Now playing</strong>: the TV's name, the app in front, volume and screen brightness, kept up to date</li>
++  <li><strong>Display and HDMI controls</strong>: paired remotes can set screen brightness after permission on the TV and select HDMI 1</li>
+   <li><strong>Hold to repeat</strong> on the D-pad and volume, with a small vibration on phones that have it</li>
+   <li><strong>Desktop keyboard shortcuts</strong>: arrows, Enter, Backspace or Esc, H, + and −, M, Space, N and P for next and previous track, K for the keyboard, A for apps</li>
+   <li><strong>Home-screen app</strong>: a web app manifest and icons, so it opens full screen from the home screen</li>
+diff --git a/app/build.gradle b/app/build.gradle
+index 17ec53d..cac878f 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -19,8 +19,8 @@ android {
+         applicationId 'io.github.maxhayim.webmote'
+         minSdk 28
+         targetSdk 34
+-        versionCode 9
+-        versionName '0.5.0'
++        versionCode 24
++        versionName '0.8.2-dreamos-webmote'
+     }
+ 
+     signingConfigs {
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 60e6560..45ec1b1 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -8,6 +8,8 @@
+     <uses-permission android:name="android.permission.INTERNET" />
+     <!-- This TV's address, to show on its screen. -->
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
++    <!-- Granted by the TV owner from Webmote's Display brightness row. -->
++    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+     <!-- The Bluetooth remote (off until switched on on Webmote's screen): advertises and takes connections from the page
+          on GitHub Pages. No location, no scanning. -->
+     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+diff --git a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+index fc94c05..628b3c8 100644
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -3,12 +3,13 @@
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+-<title>%TV% - Webmote</title>
+-<meta name="theme-color" content="#0e1016">
++<title>%TV% - DreamOS Remote</title>
++<meta name="theme-color" content="#070c14">
++<meta name="color-scheme" content="dark">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+-<meta name="apple-mobile-web-app-title" content="%TV% - Webmote">
++<meta name="apple-mobile-web-app-title" content="%TV% - DreamOS Remote">
+ <link rel="manifest" href="manifest.webmanifest">
+ <link rel="icon" href="icon-192.png">
+ <link rel="apple-touch-icon" href="apple-touch-icon.png">
+@@ -37,13 +38,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
+ .dot.off { background: var(--danger); }
+ .icon { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+ .icon:active, .icon.on { background: var(--press); }
+-.power { color: var(--danger); position: relative; }
++.power { color: var(--danger); position: relative; width: 62px; height: 62px; flex: 0 0 62px; }
++.power svg { width: 29px; height: 29px; }
+ .power .ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--danger);
+   clip-path: inset(0 100% 0 0); transition: none; }
+ .power.holding .ring { clip-path: inset(0 0 0 0); transition: clip-path .9s linear; }
+ 
+ /* D-pad */
+-.pad { position: relative; width: min(78vw, 44vh, 300px); aspect-ratio: 1; margin: 8px auto 0; border-radius: 50%;
++.pad { position: relative; width: min(78vw, 44vh, 300px); aspect-ratio: 1; margin: 8px auto 0; border-radius: 50%; touch-action: none;
+   background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+ .pad .arrow { position: absolute; display: grid; place-items: center; color: var(--muted); }
+ .pad .arrow:active, .pad .arrow.on { color: var(--text); }
+@@ -138,6 +140,80 @@ input:focus { border-color: var(--accent); }
+ .pin { letter-spacing: .5em; text-align: center; font-size: 26px; font-variant-numeric: tabular-nums; }
+ .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%);
+   background: var(--surface-2); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 9; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
++
++/* DreamOS Liquid Glass: retain Webmote's pairing and control logic, restyle its phone surface. */
++:root {
++  --bg: #070c14; --surface: rgba(18, 29, 45, .72); --surface-2: rgba(30, 46, 67, .78);
++  --press: rgba(151, 190, 246, .22); --line: rgba(205, 228, 255, .2);
++  --text: #f1f6ff; --muted: #a5b4c8; --accent: #b8d5ff; --accent-ink: #0a1422;
++  --danger: #ff9a9a; --radius: 24px;
++}
++html, body { min-height: 100%; background-color: #070c14; background: radial-gradient(120% 72% at 50% -12%, #253b57 0%, #101b2a 46%, #070c14 100%); color-scheme: dark; }
++body { position: relative; min-height: 100svh; }
++body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
++  background: radial-gradient(46% 28% at 50% 38%, rgba(157,190,232,.12), transparent 78%),
++              radial-gradient(34% 26% at 8% 92%, rgba(78,119,175,.11), transparent 78%); }
++.app { position: relative; isolation: isolate; gap: 18px; max-width: 460px; min-height: 100svh; min-height: 100dvh; }
++.top { padding: 8px 10px; border-radius: 26px; border: 1px solid rgba(229,241,255,.16);
++  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.035));
++  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 14px 34px rgba(0,0,0,.25); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
++.icon, .round, .rocker, .chip { border: 1px solid rgba(226,240,255,.15);
++  background: linear-gradient(145deg, rgba(239,247,255,.11), rgba(92,124,164,.055));
++  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 8px 22px rgba(0,0,0,.18);
++  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
++  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .12s ease; }
++.icon { flex: none; }
++.icon:active, .icon.on, .round:active, .round.on, .chip:active, .chip.on,
++.rocker button:active, .rocker button.on { border-color: rgba(203,225,255,.48); box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 0 20px rgba(153,190,244,.16); }
++button:active { transform: scale(.975); }
++.pad { position: relative; overflow: hidden; width: min(78vw, 36vh, 310px); aspect-ratio: 1; border-radius: 34px;
++  border: 1px solid rgba(225,240,255,.2);
++  background: radial-gradient(ellipse at 18% 0%, rgba(255,255,255,.14), transparent 54%), linear-gradient(145deg, rgba(194,220,255,.15), rgba(87,124,171,.07) 48%, rgba(4,10,20,.5));
++  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -12px 28px rgba(0,0,0,.18), 0 16px 38px rgba(0,0,0,.22);
++  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
++.pad.is-active { border-color: rgba(230,242,255,.34); box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -12px 28px rgba(0,0,0,.16), 0 16px 38px rgba(0,0,0,.22), 0 0 22px rgba(183,213,255,.09); }
++.pad .arrow { color: transparent; background: transparent; transition: none; }
++.pad .arrow svg { width: 26px; height: 26px; visibility: hidden; }
++.pad .up, .pad .down, .pad .left, .pad .right { border-radius: 12px; }
++.pad .arrow:active, .pad .arrow.on { color: transparent; background: transparent; }
++.pad .arrow:active::before, .pad .arrow.on::before { display: none; }
++.pad .ok { border-radius: 50%; border: 1px solid transparent; background: transparent; color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
++.pad .ok:active, .pad .ok.on { background: transparent; color: transparent; }
++.power { color: #ffc1c1; }
++.volume-readout { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
++.volume-column { display: flex; flex: 1 1 160px; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; max-width: 190px; }
++.volume-readout .voltext { min-height: 15px; text-align: left; font-size: 11px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
++.vol { width: 100%; height: 25px; border: 1px solid rgba(224,239,255,.18); border-radius: 99px;
++  background: rgba(3,8,15,.52); box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
++.vol i { border-radius: inherit; background: linear-gradient(90deg, #8db5ed, #edf5ff); box-shadow: 0 0 12px rgba(171,205,255,.58); }
++.vol.muted i { background: #718097; box-shadow: none; }
++.rocker { border-radius: 24px; }
++.rocker .label { color: #bfcee2; }
++.chips { padding: 7px; border: 1px solid rgba(224,239,255,.15); border-radius: 25px;
++  background: linear-gradient(145deg, rgba(232,243,255,.1), rgba(63,91,126,.07));
++  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 12px 28px rgba(0,0,0,.22);
++  backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
++.chip { border-color: transparent; border-radius: 19px; box-shadow: none; }
++.chip:active, .chip.on { background: rgba(183,213,255,.16); border-color: rgba(221,237,255,.24); }
++.scrim { background: rgba(1,5,11,.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
++.sheet { border: 1px solid rgba(225,240,255,.2); border-bottom: 0;
++  background: linear-gradient(150deg, rgba(26,42,62,.96), rgba(10,17,28,.97));
++  box-shadow: 0 -16px 44px rgba(0,0,0,.36); }
++.app-tile .art { border: 1px solid rgba(226,240,255,.17); box-shadow: inset 0 1px 0 rgba(255,255,255,.13); }
++input { border-color: rgba(225,240,255,.21); background: rgba(3,8,15,.58); }
++.primary { background: linear-gradient(145deg, #dceaff, #a8c8f6); box-shadow: 0 8px 24px rgba(123,169,231,.18); }
++.toast { border: 1px solid rgba(225,240,255,.18); background: rgba(24,39,59,.94); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
++@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
++@media (max-width: 460px) {
++  :root { --b: 64px; }
++  .app { width: 100%; padding-left: 16px; padding-right: 16px; gap: 16px; overflow-x: clip; }
++  .pad { width: min(74vw, 31vh, 276px); border-radius: 28px; }
++  .row { gap: 8px; }
++  .mid > .row { gap: 8px !important; }
++  .volume-column { flex: 1 1 160px; max-width: 190px; }
++  .chips { gap: 8px; }
++  .chip { min-width: 0; height: 50px; gap: 7px; font-size: 14px; }
++}
+ </style>
+ </head>
+ <body>
+@@ -177,12 +253,12 @@ input:focus { border-color: var(--accent); }
+       </button>
+     </div>
+ 
+-    <div class="pad" role="group" aria-label="Direction pad">
+-      <button class="arrow up" data-key="up" data-repeat aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+-      <button class="arrow left" data-key="left" data-repeat aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+-      <button class="arrow right" data-key="right" data-repeat aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+-      <button class="arrow down" data-key="down" data-repeat aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+-      <button class="ok" data-key="ok" aria-label="OK">OK</button>
++    <div id="directionPad" class="pad" role="group" aria-label="Direction pad">
++      <button class="arrow up" data-pad-key="up" data-repeat aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
++      <button class="arrow left" data-pad-key="left" data-repeat aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
++      <button class="arrow right" data-pad-key="right" data-repeat aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
++      <button class="arrow down" data-pad-key="down" data-repeat aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
++      <button class="ok" data-pad-key="ok" aria-label="OK">OK</button>
+     </div>
+ 
+     <div class="media" role="group" aria-label="Tracks">
+@@ -193,10 +269,13 @@ input:focus { border-color: var(--accent); }
+ 
+     <div class="side">
+     <div class="row">
+-      <div class="rocker" role="group" aria-label="Volume">
+-        <button data-key="vol_up" data-repeat aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+-        <div class="label">VOL</div>
+-        <button data-key="vol_down" data-repeat aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
++      <div class="volume-column" role="group" aria-label="Volume">
++        <div class="volume-readout"><div class="voltext" id="volText">Volume</div><div class="vol" id="vol" role="meter" aria-label="TV volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>
++        <div class="rocker">
++          <button data-key="vol_up" data-repeat aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
++          <div class="label">VOL</div>
++          <button data-key="vol_down" data-repeat aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
++        </div>
+       </div>
+       <div class="mid">
+         <div class="row" style="gap:14px">
+@@ -204,8 +283,6 @@ input:focus { border-color: var(--accent); }
+           <button class="round" data-key="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+           <button class="round recents" data-key="recents" aria-label="Recent apps"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+         </div>
+-        <div class="vol" id="vol"><i></i></div>
+-        <div class="voltext" id="volText"> </div>
+       </div>
+       <div class="rocker" role="group" aria-label="Playback and sound">
+         <button data-key="play_pause" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="m6 4 8 8-8 8z"/><path d="M17 5v14M21 5v14"/></svg></button>
+@@ -404,6 +481,33 @@ input:focus { border-color: var(--accent); }
+     b.addEventListener("click", e => { if (e.detail === 0) press(k); }); // keyboard activation
+   });
+ 
++  // Glass touchpad: a swipe moves; any tap selects OK.
++  (() => {
++    const pad = $("directionPad");
++    let gesture = null;
++    const cancel = () => {
++      gesture = null; pad.classList.remove("is-active");
++    };
++    pad.addEventListener("pointerdown", e => {
++      if (e.button !== undefined && e.button !== 0) return;
++      e.preventDefault();
++      gesture = { id: e.pointerId, x: e.clientX, y: e.clientY };
++      pad.setPointerCapture(e.pointerId); pad.classList.add("is-active");
++    });
++    pad.addEventListener("pointerup", e => {
++      if (!gesture || gesture.id !== e.pointerId) return;
++      const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
++      const moved = Math.hypot(dx, dy) > 26;
++      cancel();
++      if (moved) press(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"));
++      else press("ok");
++    });
++    ["pointercancel", "lostpointercapture"].forEach(ev => pad.addEventListener(ev, cancel));
++    pad.querySelectorAll("[data-pad-key]").forEach(b => b.addEventListener("click", e => {
++      if (e.detail === 0) press(b.dataset.padKey);
++    }));
++  })();
++
+   // Hold to turn off, so a stray tap doesn't; a tap turns it back on (in standby, which keeps Webmote reachable).
+   let screenOn = true, standby = false;
+   (() => {
+@@ -456,12 +560,17 @@ input:focus { border-color: var(--accent); }
+       if (BT) document.documentElement.dataset.kind = s.kind === "touch" ? "touch" : "tv";
+       $("power").title = screenOn ? "Hold to turn off" : "Turn on";
+       $("tvName").textContent = s.tv || "TV";
+-      document.title = `${s.tv || "TV"} - Webmote`; // follows a rename without a reload
++      document.title = `${s.tv || "TV"} - DreamOS Remote`; // follows a rename without a reload
+       $("appName").textContent = s.app || "Connected";
+-      const pct = s.max ? Math.round(100 * s.volume / s.max) : 0;
+-      $("vol").querySelector("i").style.width = (s.muted ? 0 : pct) + "%";
+-      $("vol").classList.toggle("muted", s.muted);
+-      $("volText").textContent = s.muted ? "Muted" : `Volume ${s.volume}`;
++      const max = Math.max(0, Number(s.max) || 0);
++      const volume = Math.max(0, Math.min(max, Number(s.volume) || 0));
++      const pct = max ? Math.round(100 * volume / max) : 0;
++      const meter = $("vol");
++      meter.querySelector("i").style.width = (s.muted ? 0 : pct) + "%";
++      meter.setAttribute("aria-valuemax", String(max));
++      meter.setAttribute("aria-valuenow", String(volume));
++      meter.classList.toggle("muted", s.muted);
++      $("volText").textContent = s.muted ? "Muted" : `Volume ${volume} / ${max}`;
+       $("muteBtn").classList.toggle("on", s.muted);
+     } catch (e) { if (e.message !== "unpaired") setOnline(false); }
+   }
+diff --git a/app/src/main/java/io/github/maxhayim/webmote/Ble.java b/app/src/main/java/io/github/maxhayim/webmote/Ble.java
+index 5da3b75..212937a 100644
+--- a/app/src/main/java/io/github/maxhayim/webmote/Ble.java
++++ b/app/src/main/java/io/github/maxhayim/webmote/Ble.java
+@@ -77,7 +77,8 @@ final class Ble {
+         final ByteArrayOutputStream in = new ByteArrayOutputStream();
+         final ArrayDeque<byte[]> out = new ArrayDeque<>();
+         int mtu = 23;
+-        boolean paired, sending, notify;
++        volatile boolean paired;
++        boolean sending, notify;
+ 
+         Link(BluetoothDevice device) {
+             this.device = device;
+@@ -125,6 +126,13 @@ final class Ble {
+         return state;
+     }
+ 
++    /** Revoke already-authenticated Bluetooth links after a new PIN is created. */
++    void revokeSessions() {
++        synchronized (links) {
++            for (Link link : links.values()) link.paired = false;
++        }
++    }
++
+     /** What the device's Bluetooth allows, before Webmote's setting: for the screen to say so ahead of switching on. */
+     static String capability(Context c) {
+         BluetoothManager m = c.getSystemService(BluetoothManager.class);
+diff --git a/app/src/main/java/io/github/maxhayim/webmote/MainActivity.java b/app/src/main/java/io/github/maxhayim/webmote/MainActivity.java
+index 19c6d60..5970460 100644
+--- a/app/src/main/java/io/github/maxhayim/webmote/MainActivity.java
++++ b/app/src/main/java/io/github/maxhayim/webmote/MainActivity.java
+@@ -4,6 +4,7 @@ import android.app.Activity;
+ import android.content.ActivityNotFoundException;
+ import android.content.Intent;
+ import android.graphics.Bitmap;
++import android.net.Uri;
+ import android.os.Bundle;
+ import android.os.Handler;
+ import android.os.Looper;
+@@ -25,9 +26,6 @@ public class MainActivity extends Activity {
+     private TextView address, pin, status;
+     private ImageView qr;
+     private String qrFor;
+-    /** OK pressed once on New PIN: a second press makes it. */
+-    private boolean newPinArmed;
+-
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+@@ -126,21 +124,28 @@ public class MainActivity extends Activity {
+             }
+         }));
+         service.setValue(svc != null ? "On" : "Off");
+-        Row fresh = add(new Row(this, "New PIN", "Signs out every paired phone and computer.", () -> {
+-            if (!newPinArmed) {
+-                newPinArmed = true;
+-                build();
+-                main.postDelayed(() -> {
+-                    newPinArmed = false;
+-                    build();
+-                }, 5000);
+-                return;
++
++        boolean canWriteSettings = Settings.System.canWrite(this);
++        Row brightness = add(new Row(this, "Display brightness",
++                canWriteSettings
++                        ? "Allowed. The phone slider uses manual display brightness."
++                        : "Allow Webmote to change display brightness for the phone slider.", () -> {
++            if (!Settings.System.canWrite(this)) {
++                try {
++                    startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
++                            Uri.parse("package:" + getPackageName())));
++                } catch (ActivityNotFoundException | SecurityException e) {
++                    status.setText("Open Android settings and allow Webmote to modify system settings.");
++                }
+             }
+-            newPinArmed = false;
+-            auth.newPin();
++        }));
++        brightness.setValue(canWriteSettings ? "On" : "Allow");
++        Row fresh = add(new Row(this, "New PIN", "Creates a new PIN and signs out every paired device.", () -> {
++            if (svc != null) svc.rotatePin();
++            else auth.newPin();
+             build();
+         }));
+-        fresh.setValue(newPinArmed ? "OK again" : "");
++        fresh.setValue("Reset");
+ 
+         boolean standby = Standby.enabled(this);
+         Row power = add(new Row(this, "Standby",
+diff --git a/app/src/main/java/io/github/maxhayim/webmote/RemoteService.java b/app/src/main/java/io/github/maxhayim/webmote/RemoteService.java
+index 0f62fee..23b3f6d 100644
+--- a/app/src/main/java/io/github/maxhayim/webmote/RemoteService.java
++++ b/app/src/main/java/io/github/maxhayim/webmote/RemoteService.java
+@@ -7,7 +7,13 @@ import android.content.Intent;
+ import android.content.SharedPreferences;
+ import android.content.pm.ApplicationInfo;
+ import android.content.pm.PackageManager;
++import android.accessibilityservice.GestureDescription;
++import android.graphics.Rect;
++import android.graphics.Path;
+ import android.media.AudioManager;
++import android.media.tv.TvContract;
++import android.media.tv.TvInputInfo;
++import android.media.tv.TvInputManager;
+ import android.net.Uri;
+ import android.os.Build;
+ import android.os.Bundle;
+@@ -18,6 +24,7 @@ import android.view.KeyEvent;
+ import android.view.View;
+ import android.view.accessibility.AccessibilityEvent;
+ import android.view.accessibility.AccessibilityNodeInfo;
++import android.view.accessibility.AccessibilityWindowInfo;
+ 
+ import java.security.SecureRandom;
+ import java.util.ArrayList;
+@@ -54,6 +61,7 @@ public class RemoteService extends AccessibilityService {
+     private Standby standby;
+     private Ble ble;
+     private volatile String frontPackage;
++    private volatile boolean usingAccessibilityFocus;
+ 
+     static synchronized Auth auth(Context c) {
+         if (auth == null) {
+@@ -105,6 +113,12 @@ public class RemoteService extends AccessibilityService {
+         else standby.release();
+     }
+ 
++    /** Rotate pairing credentials and immediately revoke any live Bluetooth sessions. */
++    void rotatePin() {
++        auth(this).newPin();
++        if (ble != null) ble.revokeSessions();
++    }
++
+     @Override
+     public void onAccessibilityEvent(AccessibilityEvent e) {
+         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+@@ -242,6 +256,53 @@ public class RemoteService extends AccessibilityService {
+         }
+     }
+ 
++    /** Display brightness as a percentage, or the Android default when it has not been set yet. */
++    int brightnessPercent() {
++        int raw = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
++        return Math.max(0, Math.min(100, Math.round(raw * 100f / 255f)));
++    }
++
++    boolean brightnessAvailable() {
++        return Settings.System.canWrite(this);
++    }
++
++    /** Sets manual display brightness. The user must first allow Webmote to modify system settings. */
++    boolean setBrightness(int percent) {
++        if (percent < 0 || percent > 100 || !brightnessAvailable()) return false;
++        try {
++            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE,
++                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
++            int raw = Math.round(percent * 255f / 100f);
++            return Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, raw);
++        } catch (SecurityException e) {
++            return false;
++        }
++    }
++
++    /** Opens a registered HDMI passthrough input, such as HDMI 1. */
++    boolean switchInput(String requested) {
++        if (requested == null || !requested.equalsIgnoreCase("HDMI1")) return false;
++        TvInputManager manager = getSystemService(TvInputManager.class);
++        if (manager == null) return false;
++        for (TvInputInfo input : manager.getTvInputList()) {
++            if (input.getType() != TvInputInfo.TYPE_HDMI || !input.isPassthroughInput()) continue;
++            CharSequence label = input.loadLabel(this);
++            CharSequence customLabel = input.loadCustomLabel(this);
++            if (!isHdmiOneLabel(label) && !isHdmiOneLabel(customLabel)) continue;
++            Uri uri = TvContract.buildChannelUriForPassthroughInput(input.getId());
++            Intent intent = new Intent(Intent.ACTION_VIEW, uri).setPackage("com.tcl.tv");
++            if (start(intent)) return true;
++        }
++        return false;
++    }
++
++    private static boolean isHdmiOneLabel(CharSequence value) {
++        if (value == null) return false;
++        String normalized = value.toString().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
++        return normalized.startsWith("hdmi1") || normalized.contains("hdmiport1")
++                || normalized.contains("playstation") || normalized.equals("ps5");
++    }
++
+     private static boolean moved(AudioManager audio, int before, int direction) {
+         int now = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+         return direction == AudioManager.ADJUST_RAISE ? now > before : now < before;
+@@ -254,21 +315,25 @@ public class RemoteService extends AccessibilityService {
+      */
+     private boolean dpad(int action, int direction) {
+         if (Build.VERSION.SDK_INT >= 33) return performGlobalAction(action);
+-        AccessibilityNodeInfo root = getRootInActiveWindow();
+-        if (root == null) return false;
+-        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
++        AccessibilityNodeInfo root = interactiveRoot();
++        if (root == null) return performGlobalAction(action);
++        AccessibilityNodeInfo f = usingAccessibilityFocus && Build.VERSION.SDK_INT >= 21
++                ? root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) : null;
++        if (f == null) f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
++        if (f == null && Build.VERSION.SDK_INT >= 21) f = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
++        if (f == null) f = findFocused(root, 0);
++        if (f == null) f = findSelected(root, 0);
+         if (f == null) {
+-            AccessibilityNodeInfo first = firstFocusable(root, 0);
+-            return first != null && first.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
++            AccessibilityNodeInfo first = firstActionable(root, 0);
++            return first != null && focus(first);
+         }
+         if (direction == 0) {
+-            for (AccessibilityNodeInfo n = f; n != null; n = n.getParent()) {
+-                if (n.isClickable()) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+-            }
+-            return false;
++            return activate(f);
+         }
+         AccessibilityNodeInfo next = f.focusSearch(direction);
+-        if (next != null && !next.equals(f)) return next.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
++        if (next != null && !next.equals(f) && focus(next)) return true;
++        AccessibilityNodeInfo nearest = nearestFocusable(root, f, direction);
++        if (nearest != null && focus(nearest)) return true;
+         boolean forward = direction == View.FOCUS_DOWN || direction == View.FOCUS_RIGHT;
+         for (AccessibilityNodeInfo n = f.getParent(); n != null; n = n.getParent()) {
+             if (n.isScrollable()) {
+@@ -278,11 +343,103 @@ public class RemoteService extends AccessibilityService {
+         return false;
+     }
+ 
+-    private static AccessibilityNodeInfo firstFocusable(AccessibilityNodeInfo n, int depth) {
++    /** Prefer normal TV focus, then the accessible focus ring used by apps with unusual focusable views. */
++    private boolean focus(AccessibilityNodeInfo node) {
++        if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
++            usingAccessibilityFocus = false;
++            return true;
++        }
++        usingAccessibilityFocus = node.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
++        return usingAccessibilityFocus;
++    }
++
++    /** Select the focused item; use a short accessibility tap if a custom view rejects ACTION_CLICK. */
++    private boolean activate(AccessibilityNodeInfo node) {
++        for (AccessibilityNodeInfo current = node; current != null; current = current.getParent()) {
++            if (current.isClickable() && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
++        }
++        Rect bounds = new Rect();
++        node.getBoundsInScreen(bounds);
++        if (bounds.isEmpty() || !node.isVisibleToUser()) return false;
++        Path tap = new Path();
++        tap.moveTo(bounds.exactCenterX(), bounds.exactCenterY());
++        GestureDescription gesture = new GestureDescription.Builder()
++                .addStroke(new GestureDescription.StrokeDescription(tap, 0, 70))
++                .build();
++        return dispatchGesture(gesture, null, null);
++    }
++
++    /** The focused window is more reliable than the active app window when Settings opens a system dialog. */
++    private AccessibilityNodeInfo interactiveRoot() {
++        if (Build.VERSION.SDK_INT >= 21) {
++            AccessibilityNodeInfo active = null;
++            for (AccessibilityWindowInfo window : getWindows()) {
++                AccessibilityNodeInfo candidate = window.getRoot();
++                if (candidate == null) continue;
++                if (window.isFocused()) return candidate;
++                if (window.isActive()) active = candidate;
++            }
++            if (active != null) return active;
++        }
++        return getRootInActiveWindow();
++    }
++
++    private static AccessibilityNodeInfo findFocused(AccessibilityNodeInfo n, int depth) {
++        if (n == null || depth > 30) return null;
++        if (n.isVisibleToUser() && n.isFocused()) return n;
++        for (int i = 0; i < n.getChildCount(); i++) {
++            AccessibilityNodeInfo found = findFocused(n.getChild(i), depth + 1);
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    private static AccessibilityNodeInfo findSelected(AccessibilityNodeInfo n, int depth) {
++        if (n == null || depth > 30) return null;
++        if (n.isVisibleToUser() && n.isSelected() && (n.isFocusable() || n.isClickable())) return n;
++        for (int i = 0; i < n.getChildCount(); i++) {
++            AccessibilityNodeInfo found = findSelected(n.getChild(i), depth + 1);
++            if (found != null) return found;
++        }
++        return null;
++    }
++
++    /** Finds a visible focus target by screen position when a Settings view doesn't expose focusSearch(). */
++    private static AccessibilityNodeInfo nearestFocusable(AccessibilityNodeInfo root, AccessibilityNodeInfo from, int direction) {
++        Rect origin = new Rect();
++        from.getBoundsInScreen(origin);
++        float ox = origin.exactCenterX(), oy = origin.exactCenterY();
++        List<AccessibilityNodeInfo> candidates = new ArrayList<>();
++        collectFocusable(root, candidates, 0);
++        AccessibilityNodeInfo nearest = null;
++        double best = Double.MAX_VALUE;
++        for (AccessibilityNodeInfo candidate : candidates) {
++            if (candidate.equals(from)) continue;
++            Rect bounds = new Rect();
++            candidate.getBoundsInScreen(bounds);
++            float dx = bounds.exactCenterX() - ox, dy = bounds.exactCenterY() - oy;
++            float primary, cross;
++            if (direction == View.FOCUS_LEFT) { if (dx >= 0) continue; primary = -dx; cross = Math.abs(dy); }
++            else if (direction == View.FOCUS_RIGHT) { if (dx <= 0) continue; primary = dx; cross = Math.abs(dy); }
++            else if (direction == View.FOCUS_UP) { if (dy >= 0) continue; primary = -dy; cross = Math.abs(dx); }
++            else { if (dy <= 0) continue; primary = dy; cross = Math.abs(dx); }
++            double score = primary + cross * 2.0;
++            if (score < best) { best = score; nearest = candidate; }
++        }
++        return nearest;
++    }
++
++    private static void collectFocusable(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
++        if (n == null || depth > 30) return;
++        if (n.isVisibleToUser() && (n.isFocusable() || n.isClickable())) out.add(n);
++        for (int i = 0; i < n.getChildCount(); i++) collectFocusable(n.getChild(i), out, depth + 1);
++    }
++
++    private static AccessibilityNodeInfo firstActionable(AccessibilityNodeInfo n, int depth) {
+         if (n == null || depth > 30) return null;
+-        if (n.isFocusable() && n.isVisibleToUser()) return n;
++        if ((n.isFocusable() || n.isClickable()) && n.isVisibleToUser()) return n;
+         for (int i = 0; i < n.getChildCount(); i++) {
+-            AccessibilityNodeInfo found = firstFocusable(n.getChild(i), depth + 1);
++            AccessibilityNodeInfo found = firstActionable(n.getChild(i), depth + 1);
+             if (found != null) return found;
+         }
+         return null;
+@@ -430,6 +587,11 @@ public class RemoteService extends AccessibilityService {
+                 + ",\"pkg\":" + Json.quote(pkg == null ? "" : pkg)
+                 + ",\"volume\":" + audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                 + ",\"max\":" + audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+-                + ",\"muted\":" + audio.isStreamMute(AudioManager.STREAM_MUSIC) + "}";
++                + ",\"muted\":" + audio.isStreamMute(AudioManager.STREAM_MUSIC)
++                + ",\"brightness\":" + brightnessPercent()
++                + ",\"brightnessAvailable\":" + brightnessAvailable()
++                + ",\"automaticBrightness\":" + (Settings.System.getInt(getContentResolver(),
++                        Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
++                        == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) + "}";
+     }
+ }
+diff --git a/app/src/main/java/io/github/maxhayim/webmote/Server.java b/app/src/main/java/io/github/maxhayim/webmote/Server.java
+index 44f6293..3ce9350 100644
+--- a/app/src/main/java/io/github/maxhayim/webmote/Server.java
++++ b/app/src/main/java/io/github/maxhayim/webmote/Server.java
+@@ -172,7 +172,8 @@ final class Server {
+             return new Reply(200, service.status());
+         } else if (post && p.equals("/api/key")) {
+             String key = Json.string(body, "key");
+-            return ok(key != null && service.press(key));
++            boolean accepted = key != null && service.press(key);
++            return accepted ? ok(true) : new Reply(200, "{\"ok\":false,\"error\":\"The TV did not accept that key. Some apps do not expose controls to accessibility navigation.\"}");
+         } else if (post && p.equals("/api/text")) {
+             String text = Json.string(body, "text");
+             boolean done = Json.isTrue(body, "enter") ? service.enter(text) : text != null && service.type(text);
+@@ -182,6 +183,13 @@ final class Server {
+         } else if (post && p.equals("/api/volume")) {
+             int level = Json.integer(body, "level");
+             return ok(level >= 0 && service.setVolume(level));
++        } else if (post && p.equals("/api/brightness")) {
++            int level = Json.integer(body, "level");
++            return level >= 0 && level <= 100 && service.setBrightness(level)
++                    ? ok(true) : new Reply(403, "{\"ok\":false,\"error\":\"Allow Webmote to modify system settings to control brightness.\"}");
++        } else if (post && p.equals("/api/input")) {
++            String input = Json.string(body, "id");
++            return ok(input != null && service.switchInput(input));
+         } else if (post && p.equals("/api/update")) {
+             Updater.checkNow(service);
+             return ok(true);
+diff --git a/app/src/main/java/io/github/maxhayim/webmote/Updater.java b/app/src/main/java/io/github/maxhayim/webmote/Updater.java
+index 4d40095..d2ef680 100644
+--- a/app/src/main/java/io/github/maxhayim/webmote/Updater.java
++++ b/app/src/main/java/io/github/maxhayim/webmote/Updater.java
+@@ -62,7 +62,7 @@ final class Updater {
+     static final String AUTO = "auto", NOTIFY = "notify", OFF = "off";
+ 
+     static String mode(Context c) {
+-        return prefs(c).getString("mode", AUTO);
++        return prefs(c).getString("mode", OFF);
+     }
+ 
+     static void setMode(Context c, String mode) {
+diff --git a/app/src/main/res/xml/remote_service.xml b/app/src/main/res/xml/remote_service.xml
+index 0229c67..277cbf4 100644
+--- a/app/src/main/res/xml/remote_service.xml
++++ b/app/src/main/res/xml/remote_service.xml
+@@ -1,10 +1,11 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Window changes only (to name the app in front); window content is read only to find the focused text box when the
+-     page types. No key filtering, no gestures. -->
++<!-- The service reads accessible focus targets for D-pad navigation and uses short taps only when a focused view will
++     not accept a click action. -->
+ <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:accessibilityEventTypes="typeWindowStateChanged"
++    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewFocused|typeViewSelected"
+     android:accessibilityFeedbackType="feedbackGeneric"
+-    android:accessibilityFlags="flagDefault"
++    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+     android:canRetrieveWindowContent="true"
++    android:canPerformGestures="true"
+     android:description="@string/service_description"
+     android:notificationTimeout="100" />
+diff --git a/docs/api.md b/docs/api.md
+index a1fe154..db4d96e 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -38,8 +38,10 @@ curl -H "X-Webmote-Key: $KEY" -X POST -d '{"key":"home"}' $TV/api/key
+ | `POST /api/key` | `{"key": "<name>"}` | `{"ok": true}`, or `false` for an unknown name or a key the TV refused |
+ | `POST /api/text` | `{"text": "..."}` replaces the text in the TV's focused text box | `{"ok": true}`, or `{"ok": false, "error": "No text box has focus on the TV."}` |
+ | `POST /api/text` | `{"enter": true}` presses the keyboard's Enter (search, go); with `"text"`, sets the text first. In an app with its own keyboard and no text box (YouTube), searches the app for `"text"` | as above |
+-| `GET /api/status` | | `{"tv": "Living Room TV", "id": "0455520ae8d308cf", "kind": "tv", "version": "0.5.0", "screen": true, "standby": true, "updates": "auto", "latest": "0.5.0", "update": "Up to date", "app": "YouTube", "pkg": "com.google.android.youtube.tv", "volume": 18, "max": 100, "muted": false}`; `kind` is `"touch"` on a car head unit or tablet; `id` is the device's own random id, kept across restarts and address changes; `screen` is false while the screen is off (a TV in deep sleep doesn't answer at all); `standby` is whether Webmote stays on the network while the screen is off (0.5.0); `updates` is the update setting on Webmote's screen (`"auto"`, `"notify"` or `"off"`); `latest` is the newest release Webmote last saw on GitHub (`""` before its first check) and `update` what its updater did last |
++| `GET /api/status` | | `{"tv": "Living Room TV", "id": "0455520ae8d308cf", "kind": "tv", "version": "0.5.0", "screen": true, "standby": true, "updates": "auto", "latest": "0.5.0", "update": "Up to date", "app": "YouTube", "pkg": "com.google.android.youtube.tv", "volume": 18, "max": 100, "muted": false, "brightness": 50, "brightnessAvailable": true, "automaticBrightness": false}`; `kind` is `"touch"` on a car head unit or tablet; `id` is the device's own random id, kept across restarts and address changes; `screen` is false while the screen is off (a TV in deep sleep doesn't answer at all); `standby` is whether Webmote stays on the network while the screen is off (0.5.0); `updates` is the update setting on Webmote's screen (`"auto"`, `"notify"` or `"off"`); `latest` is the newest release Webmote last saw on GitHub (`""` before its first check) and `update` what its updater did last |
+ | `POST /api/volume` | `{"level": 12}`, from 0 to the status's `max` | `{"ok": true}` |
++| `POST /api/brightness` | `{"level": 50}`, 0–100 percent | `{"ok": true}`; requires Webmote's Android **Modify system settings** access; sets screen brightness to manual |
++| `POST /api/input` | `{"id":"HDMI1"}` | `{"ok": true}` when the TV opens HDMI 1; only HDMI 1 is accepted |
+ | `POST /api/update` | `{}` | `{"ok": true}`: the TV checks GitHub now and installs a newer Webmote; follow it in the status's `update` (0.5.0) |
+ | `GET /api/apps` | | `[{"label": "YouTube", "pkg": "com.google.android.youtube.tv"}, …]`, by name; on a car head unit or tablet, the app drawer's apps |
+ | `GET /api/icon/<pkg>.png` | | The app's banner (or icon, where it has no banner) as a PNG (at most 320 × 180), or 404 |
+diff --git a/install.sh b/install.sh
+index f16289c..51cd4f5 100755
+--- a/install.sh
++++ b/install.sh
+@@ -13,6 +13,7 @@ fi
+ cd "$(dirname "$0")"
+ PKG=io.github.maxhayim.webmote
+ SERVICE=$PKG/.RemoteService
++SERVICE_FULL=$PKG/$PKG.RemoteService
+ 
+ if [ -n "${CLEANYOURTV:-}" ]; then
+   TOOLS="$(cd "$CLEANYOURTV/tools" && pwd)"
+@@ -25,8 +26,14 @@ else
+   ADB="${ADB:-adb}"
+   command -v "$ADB" >/dev/null || { echo "adb not found: install Android platform-tools, or set CLEANYOURTV" >&2; exit 1; }
+   "$ADB" connect "$TV_HOST:5555" >/dev/null
+-  tv() { "$ADB" -s "$TV_HOST:5555" shell "$@"; }
+-  push() { "$ADB" -s "$TV_HOST:5555" push "$1" "$2" >/dev/null; }
++  tv() { MSYS_NO_PATHCONV=1 "$ADB" -s "$TV_HOST:5555" shell "$@"; }
++  push() {
++    if [ -n "${MSYSTEM:-}" ] && command -v cygpath >/dev/null; then
++      MSYS_NO_PATHCONV=1 "$ADB" -s "$TV_HOST:5555" push "$(cygpath -w "$1")" "$2" >/dev/null
++    else
++      "$ADB" -s "$TV_HOST:5555" push "$1" "$2" >/dev/null
++    fi
++  }
+ fi
+ 
+ if [ -z "${APK:-}" ]; then
+@@ -45,7 +52,7 @@ case "$OUT" in *Success*) ;; *) echo "ERROR: pm install failed" >&2; exit 1 ;; e
+ # Add the remote service to the accessibility services already on, keeping theirs (many TVs hide the setting).
+ CUR=$(tv settings get secure enabled_accessibility_services | tr -d '\r')
+ case "$CUR" in
+-  *"$SERVICE"*) echo "remote service already on" ;;
++  *"$SERVICE"*|*"$SERVICE_FULL"*) echo "remote service already on" ;;
+   ""|null) tv settings put secure enabled_accessibility_services "$SERVICE"; echo "remote service on" ;;
+   *) tv settings put secure enabled_accessibility_services "$CUR:$SERVICE"; echo "remote service on" ;;
+ esac

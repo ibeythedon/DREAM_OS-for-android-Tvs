@@ -52,18 +52,18 @@ installed apps. The template does not disable or uninstall any apps.
 ## iPhone remote app
 
 The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds stronger iPhone haptics, and
-shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a brightness slider and a PlayStation HDMI 1 shortcut; expanded Dynamic Island volume uses eleven tap-to-set levels because iOS does not provide a draggable Live Activity slider. The 2.0.1 update refines the channel arrow buttons and pairs with the host's Android 9 Settings navigation fix. The brightness and HDMI controls require the companion host update documented in [`android-host/README.md`](android-host/README.md). It includes a minimal matching app icon.
+shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a brightness slider and a PlayStation HDMI 1 shortcut; expanded Dynamic Island volume uses eleven tap-to-set levels because iOS does not provide a draggable Live Activity slider. Version 2.0.2 sends brightness changes while the slider moves, reflects mute state in the header, and uses the PlayStation PS mark with a shorter dock label. The companion host adds accessibility-focus and tap fallbacks for Settings and apps. The brightness and HDMI controls require the companion host update documented in [`android-host/README.md`](android-host/README.md). It includes a minimal matching app icon.
 
 <p align="center"><img src="ios/releases/DreamOSRemote-v2.0-preview.png" alt="DreamOS Remote 2.0 iPhone simulator preview" width="320"></p>
 On first launch, enter the Webmote address shown
 on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
-install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.1 update; brightness also requires allowing Webmote to modify system settings on the TV.
+install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.2 update; brightness also requires allowing Webmote to modify system settings on the TV.
 
 To build an unsigned IPA, push a change to this repository or manually run **Build unsigned iOS IPA** from the
 GitHub Actions tab, then download the `DreamOSRemote-unsigned-IPA` artifact from the completed run. Sign the IPA
 with your own Apple signing method before installing it. The build uses GitHub's macOS runner because Apple's
 iOS SDK and Xcode are required. Dynamic Island presentation requires a compatible iPhone; Live Activities need
-iOS 16.1 or newer. The checked-in IPA is the v2.0 baseline. The v2.0.1 unsigned IPA, Webmote host APK, and SHA-256 checksums are on the latest GitHub Release; later source builds are available from **Build unsigned iOS IPA** in the repository Actions tab. See [`ios/README.md`](ios/README.md) for signing details.
+iOS 16.1 or newer. The checked-in IPA is the v2.0 baseline. The v2.0.1 unsigned IPA, Webmote host APK, and SHA-256 checksums are on the previous GitHub Release; later source builds are available from **Build unsigned iOS IPA** in the repository Actions tab. See [`ios/README.md`](ios/README.md) for signing details.
 
 ## What you need
 

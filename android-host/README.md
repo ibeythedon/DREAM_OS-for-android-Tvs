@@ -1,22 +1,22 @@
 # DreamOS TV companion host
 
-The DreamOS iPhone remote talks to Webmote running on the TV. Host v0.8.1 improves Android 9 touchpad navigation in Settings and includes the two TV-side features used by remote 2.0:
+The DreamOS iPhone remote talks to Webmote running on the TV. Host v0.8.2 improves D-pad navigation in Android Settings and apps by using accessibility focus when ordinary TV focus is unavailable, and adds a tap fallback for focused views that reject click actions. It includes the two TV-side features used by remote 2.0:
 
 - A paired `POST /api/brightness` control (0–100%), gated by Android's **Modify system settings** access.
 - A paired `POST /api/input` control for HDMI 1, which is the PlayStation 5 input on the documented TCL RT2851 setup.
 - Interactive-window lookup plus a spatial focus fallback for Settings screens that do not expose useful focus-search results.
 
-It does not replace or disable the stock launcher or any TV package. The v0.8.1 APK is attached to DreamOS Remote 2.0.1; v0.8.0 remains attached to 2.0. Build v0.8.1 from the source patch below.
+It does not replace or disable the stock launcher or any TV package. The v0.8.2 APK is attached to DreamOS Remote 2.0.2; v0.8.1 remains attached to 2.0.1, and v0.8.0 to 2.0. Build v0.8.2 from the source patch below.
 
 ## Build from source
 
-The source patch is based on the MIT-licensed [Webmote](https://github.com/maxhayim/webmote) commit `8f17fecce7baa7aa218cd1e47e873fc05eef2f4a`. It includes the DreamOS Webmote host customizations, v0.8.0 routes, and v0.8.1 Android 9 fix. Apply it to that base:
+The source patch is based on the MIT-licensed [Webmote](https://github.com/maxhayim/webmote) commit `8f17fecce7baa7aa218cd1e47e873fc05eef2f4a`. It includes the DreamOS Webmote host customizations, brightness and HDMI 1 routes, and the Android 9 D-pad improvements. Apply it to that base:
 
 ```powershell
 git clone https://github.com/maxhayim/webmote.git webmote
 cd webmote
 git checkout 8f17fecce7baa7aa218cd1e47e873fc05eef2f4a
-git apply ..\DREAM_OS-for-android-Tvs\android-host\DreamOS-Webmote-host-v0.8.1.patch
+git apply ..\DREAM_OS-for-android-Tvs\android-host\DreamOS-Webmote-host-v0.8.2.patch
 ```
 
 Build with JDK 17 and Android SDK Platform 34:

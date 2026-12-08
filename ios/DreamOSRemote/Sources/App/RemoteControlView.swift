@@ -86,6 +86,14 @@ struct RemoteControlView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .alert("TV control unavailable", isPresented: Binding(
+            get: { model.controlError != nil },
+            set: { if !$0 { model.controlError = nil } }
+        )) {
+            Button("OK", role: .cancel) { model.controlError = nil }
+        } message: {
+            Text(model.controlError ?? "The TV did not accept that control.")
+        }
         .task {
             await model.start()
             guard !model.isSimulatorPreview else { return }
@@ -679,7 +687,7 @@ private struct AppMark: View {
         Group {
             if useVectorMark {
                 if app.inputID != nil {
-                    Image(systemName: "gamecontroller.fill")
+                    Image("PlayStationMark")
                         .resizable()
                         .scaledToFit()
                         .padding(size * 0.14)
@@ -769,7 +777,7 @@ private struct TVApp: Decodable, Identifiable {
     var id: String { inputID.map { "input:\($0)" } ?? "app:\(pkg)" }
 
     var shortLabel: String {
-        if inputID != nil { return "PlayStation HDMI" }
+        if inputID != nil { return "PlayStation" }
         if label.localizedCaseInsensitiveContains("prime") { return "Prime Video" }
         if label.localizedCaseInsensitiveContains("youtube") { return "YouTube" }
         if label.localizedCaseInsensitiveContains("netflix") { return "Netflix" }
@@ -777,7 +785,7 @@ private struct TVApp: Decodable, Identifiable {
     }
 
     var fallbackMark: String {
-        if inputID != nil { return "PS5" }
+        if inputID != nil { return "PS" }
         if label.localizedCaseInsensitiveContains("netflix") { return "N" }
         if label.localizedCaseInsensitiveContains("youtube") { return "▶" }
         if label.localizedCaseInsensitiveContains("prime") { return "prime" }
@@ -814,6 +822,7 @@ private final class RemoteControlModel: ObservableObject {
     @Published var pin = ""
     @Published var errorMessage: String?
     @Published var isPairing = false
+    @Published var controlError: String?
     @Published private(set) var apps: [TVApp] = []
     @Published private(set) var icons: [String: UIImage] = [:]
     @Published private(set) var appsLoaded = false
@@ -828,7 +837,7 @@ private final class RemoteControlModel: ObservableObject {
     var favoriteApps: [TVApp] {
         let wanted = [("youtube", "YouTube"), ("netflix", "Netflix")]
         let installed = wanted.compactMap { token, _ in apps.first { $0.label.localizedCaseInsensitiveContains(token) } }
-        return installed + [TVApp(label: "PlayStation HDMI", pkg: "", inputID: "HDMI1")]
+        return installed + [TVApp(label: "PlayStation", pkg: "", inputID: "HDMI1")]
     }
 
     init(baseURL: URL, activity: RemoteActivityManager) {
@@ -884,7 +893,7 @@ private final class RemoteControlModel: ObservableObject {
             maxVolume = max(1, status.maxVolume ?? maxVolume)
             brightness = min(100, max(0, status.brightness ?? brightness))
             brightnessAvailable = status.brightnessAvailable ?? false
-            isMuted = status.muted ?? isMuted
+            isMuted = (status.muted ?? isMuted) || (status.volume == 0)
             isConnected = true
             await activity.update(tvName: tvName, application: currentApp, volume: volume, maxVolume: maxVolume, connected: true)
         } catch RemoteRequestError.unauthorized {
@@ -951,13 +960,19 @@ private final class RemoteControlModel: ObservableObject {
     func send(_ command: String) {
         guard key != nil else { return }
         haptic()
+        let oldMuteState = isMuted
+        if command == "mute" { isMuted.toggle() }
         Task {
             do {
                 _ = try await request(path: ["api", "key"], method: "POST", body: ["key": command])
                 if command.hasPrefix("vol") || command == "mute" { await refresh() }
             } catch RemoteRequestError.unauthorized {
+                if command == "mute" { isMuted = oldMuteState }
                 await refresh()
-            } catch { }
+            } catch {
+                if command == "mute" { isMuted = oldMuteState }
+                controlError = error.localizedDescription
+            }
         }
     }
 
@@ -980,18 +995,28 @@ private final class RemoteControlModel: ObservableObject {
 
     func previewBrightness(_ value: Int) {
         brightness = min(max(value, 0), 100)
+        scheduleBrightness(brightness, delay: 120_000_000)
     }
 
     func setBrightness(_ value: Int) {
         previewBrightness(value)
-        brightnessTask?.cancel()
         haptic()
+        scheduleBrightness(brightness, delay: 0)
+    }
+
+    private func scheduleBrightness(_ value: Int, delay: UInt64) {
+        brightnessTask?.cancel()
         brightnessTask = Task {
+            if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
+            guard !Task.isCancelled else { return }
             do {
-                try await Task.sleep(nanoseconds: 180_000_000)
-                _ = try await request(path: ["api", "brightness"], method: "POST", body: ["level": brightness])
-                await refresh()
-            } catch { await refresh() }
+                _ = try await request(path: ["api", "brightness"], method: "POST", body: ["level": value])
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                controlError = error.localizedDescription
+            }
         }
     }
 
@@ -1037,6 +1062,10 @@ private final class RemoteControlModel: ObservableObject {
         guard (200..<300).contains(response.statusCode) else {
             let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             throw RemoteRequestError.server(response.statusCode, payload?["error"] as? String ?? "TV request failed.")
+        }
+        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        if payload?["ok"] as? Bool == false {
+            throw RemoteRequestError.server(response.statusCode, payload?["error"] as? String ?? "The TV did not accept that control.")
         }
         return (data, response.statusCode)
     }
