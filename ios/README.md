@@ -2,6 +2,10 @@
 
 This native iOS shell opens Webmote's existing TV-hosted remote in a full-screen `WKWebView`. The TV keeps hosting the interface; this app does not run a remote service in the background. It adds UIKit selection haptics for remote commands and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
 
+The app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
+
+![DreamOS Remote app icon](DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png)
+
 The remote page and pairing API remain the ones served by Webmote. On first launch, enter the address shown on the TV (for example, `192.168.1.20:8080`). The phone and TV must be on the same local network. Pair with the PIN shown by Webmote. The app stores the address locally on the iPhone.
 
 ## Build an unsigned IPA

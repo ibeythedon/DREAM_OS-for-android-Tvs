@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14243a"/>
+      <stop offset=".48" stop-color="#09121f"/>
+      <stop offset="1" stop-color="#03070d"/>
+    </linearGradient>
+    <radialGradient id="haze" cx=".5" cy=".22" r=".72">
+      <stop offset="0" stop-color="#7798c5" stop-opacity=".38"/>
+      <stop offset=".48" stop-color="#38577f" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#17283e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2=".9" y2="1">
+      <stop offset="0" stop-color="#e5f0ff" stop-opacity=".2"/>
+      <stop offset=".45" stop-color="#8eaed3" stop-opacity=".09"/>
+      <stop offset="1" stop-color="#9bbce8" stop-opacity=".035"/>
+    </linearGradient>
+    <linearGradient id="button" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#dceaff" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#809dc3" stop-opacity=".055"/>
+    </linearGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080f19" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#050a11" stop-opacity=".92"/>
+    </linearGradient>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="32"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#background)"/>
+  <ellipse cx="520" cy="260" rx="460" ry="350" fill="url(#haze)"/>
+  <ellipse cx="512" cy="474" rx="275" ry="180" fill="#6d91c1" opacity=".12" filter="url(#soft)"/>
+
+  <rect x="126" y="104" width="772" height="816" rx="202" fill="url(#glass)" stroke="#e2efff" stroke-opacity=".25" stroke-width="5"/>
+  <rect x="137" y="115" width="750" height="794" rx="192" fill="none" stroke="#f1f7ff" stroke-opacity=".055" stroke-width="2"/>
+  <path d="M218 124 Q512 88 806 124" fill="none" stroke="#f3f8ff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+
+  <circle cx="512" cy="330" r="118" fill="url(#button)" stroke="#e4efff" stroke-opacity=".24" stroke-width="4"/>
+  <circle cx="512" cy="330" r="101" fill="none" stroke="#ffffff" stroke-opacity=".055" stroke-width="2"/>
+  <path d="M512 260v84" fill="none" stroke="#eaf2ff" stroke-width="23" stroke-linecap="round"/>
+  <path d="M452 290a82 82 0 1 0 120 0" fill="none" stroke="#eaf2ff" stroke-width="23" stroke-linecap="round"/>
+
+  <rect x="286" y="504" width="452" height="336" rx="104" fill="url(#pad)" stroke="#e3efff" stroke-opacity=".26" stroke-width="4"/>
+  <rect x="299" y="517" width="426" height="310" rx="92" fill="none" stroke="#f2f7ff" stroke-opacity=".07" stroke-width="2"/>
+  <g fill="none" stroke="#e7f0ff" stroke-opacity=".94" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M512 620v-66m-25 25 25-25 25 25"/>
+    <path d="M512 720v66m-25-25 25 25 25-25"/>
+    <path d="M412 672h-68m26-26-26 26 26 26"/>
+    <path d="M612 672h68m-26-26 26 26-26 26"/>
+  </g>
+  <circle cx="512" cy="672" r="27" fill="#dceaff" fill-opacity=".95"/>
+  <circle cx="512" cy="672" r="48" fill="none" stroke="#bcd5f5" stroke-opacity=".18" stroke-width="3"/>
+</svg>

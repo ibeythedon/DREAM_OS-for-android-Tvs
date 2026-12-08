@@ -22,11 +22,14 @@ struct ContentView: View {
             Color(red: 0.027, green: 0.047, blue: 0.078).ignoresSafeArea()
             if let url = tvURL, !showAddressEntry {
                 WebRemoteView(url: url, activity: activity)
-                    .ignoresSafeArea()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea(.all)
             } else {
                 addressEntry
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.027, green: 0.047, blue: 0.078))
         .ignoresSafeArea(.all)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)

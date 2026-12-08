@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-struct WebRemoteView: UIViewRepresentable {
+struct WebRemoteView: UIViewControllerRepresentable {
     let url: URL
     let activity: RemoteActivityManager
 
@@ -10,36 +10,18 @@ struct WebRemoteView: UIViewRepresentable {
         Coordinator(activity: activity, allowedHost: url.host)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
-        let content = WKUserContentController()
-        content.add(context.coordinator, name: "dreamos")
-        content.addUserScript(WKUserScript(source: Self.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        content.addUserScript(WKUserScript(source: Self.fullScreenStyle, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = content
-        configuration.allowsInlineMediaPlayback = true
-
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.bounces = false
-        webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 0.027, green: 0.047, blue: 0.078, alpha: 1)
-        webView.scrollView.backgroundColor = webView.backgroundColor
-        webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 15))
-        context.coordinator.webView = webView
-        return webView
+    func makeUIViewController(context: Context) -> RemoteScreenController {
+        let controller = RemoteScreenController(coordinator: context.coordinator)
+        controller.load(url)
+        return controller
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {
+    func updateUIViewController(_ controller: RemoteScreenController, context: Context) {
         context.coordinator.allowedHost = url.host
-        if webView.url != url {
-            webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 15))
-        }
+        controller.load(url)
     }
 
-    private static let bridgeScript = #"""
+    fileprivate static let bridgeScript = #"""
     (() => {
       try {
         Object.defineProperty(navigator, 'vibrate', {
@@ -80,13 +62,14 @@ struct WebRemoteView: UIViewRepresentable {
     })();
     """#
 
-    private static let fullScreenStyle = #"""
+    fileprivate static let fullScreenStyle = #"""
     (() => {
       const style = document.createElement('style');
       style.textContent = `
-        html, body { width: 100% !important; min-height: 100% !important; overflow-x: hidden !important; }
+        html, body { width: 100% !important; height: 100% !important; min-height: 100% !important; overflow-x: hidden !important; }
         body { min-height: 100svh !important; min-height: 100dvh !important; }
-        .app { width: 100% !important; max-width: none !important; min-height: 100svh !important; min-height: 100dvh !important; }
+        .app { width: 100% !important; height: 100svh !important; height: 100dvh !important; min-height: 0 !important; max-width: none !important; }
+        @media (max-width: 460px) { .app { gap: 12px !important; padding-top: calc(env(safe-area-inset-top) + 8px) !important; padding-bottom: calc(env(safe-area-inset-bottom) + 10px) !important; } }
         #power { width: 62px !important; height: 62px !important; flex: 0 0 62px !important; }
         #power svg { width: 29px !important; height: 29px !important; }
       `;
@@ -97,7 +80,6 @@ struct WebRemoteView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let activity: RemoteActivityManager
         var allowedHost: String?
-        weak var webView: WKWebView?
 
         init(activity: RemoteActivityManager, allowedHost: String?) {
             self.activity = activity
@@ -140,5 +122,61 @@ struct WebRemoteView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             activity.update(tvName: "Webmote", application: "Offline", volume: 0, maxVolume: 0, connected: false)
         }
+    }
+}
+
+final class RemoteScreenController: UIViewController {
+    private let coordinator: WebRemoteView.Coordinator
+    private var webView: WKWebView?
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
+
+    init(coordinator: WebRemoteView.Coordinator) {
+        self.coordinator = coordinator
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func loadView() {
+        let root = UIView()
+        root.backgroundColor = UIColor(red: 0.027, green: 0.047, blue: 0.078, alpha: 1)
+        view = root
+    }
+
+    func load(_ url: URL) {
+        if webView == nil {
+            let content = WKUserContentController()
+            content.add(coordinator, name: "dreamos")
+            content.addUserScript(WKUserScript(source: WebRemoteView.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            content.addUserScript(WKUserScript(source: WebRemoteView.fullScreenStyle, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+
+            let configuration = WKWebViewConfiguration()
+            configuration.userContentController = content
+            configuration.allowsInlineMediaPlayback = true
+
+            let web = WKWebView(frame: .zero, configuration: configuration)
+            web.navigationDelegate = coordinator
+            web.scrollView.contentInsetAdjustmentBehavior = .never
+            web.scrollView.bounces = false
+            web.isOpaque = false
+            web.backgroundColor = view.backgroundColor
+            web.scrollView.backgroundColor = view.backgroundColor
+            web.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(web)
+            NSLayoutConstraint.activate([
+                web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                web.topAnchor.constraint(equalTo: view.topAnchor),
+                web.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+            webView = web
+        }
+        guard webView?.url != url else { return }
+        webView?.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 15))
     }
 }
