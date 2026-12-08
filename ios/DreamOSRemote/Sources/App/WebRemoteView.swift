@@ -7,7 +7,7 @@ struct WebRemoteView: UIViewControllerRepresentable {
     let activity: RemoteActivityManager
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(activity: activity, allowedHost: url.host)
+        Coordinator(activity: activity, allowedHost: url.host, connectionURL: url)
     }
 
     func makeUIViewController(context: Context) -> RemoteScreenController {
@@ -18,11 +18,32 @@ struct WebRemoteView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: RemoteScreenController, context: Context) {
         context.coordinator.allowedHost = url.host
+        context.coordinator.connectionURL = url
         controller.load(url)
     }
 
     fileprivate static let bridgeScript = #"""
     (() => {
+      const postPairingKey = key => {
+        try { window.webkit.messageHandlers.dreamos.postMessage({type: 'pairing', key}); } catch (_) {}
+      };
+      const storage = Storage.prototype;
+      const originalGetItem = storage.getItem;
+      const originalSetItem = storage.setItem;
+      const originalRemoveItem = storage.removeItem;
+      storage.getItem = function(name) {
+        const value = originalGetItem.call(this, name);
+        if (name === 'webmote-key' && value) postPairingKey(value);
+        return value;
+      };
+      storage.setItem = function(name, value) {
+        originalSetItem.call(this, name, value);
+        if (name === 'webmote-key' && value) postPairingKey(String(value));
+      };
+      storage.removeItem = function(name) {
+        originalRemoveItem.call(this, name);
+        if (name === 'webmote-key') postPairingKey('');
+      };
       try {
         Object.defineProperty(navigator, 'vibrate', {
           configurable: true,
@@ -80,19 +101,28 @@ struct WebRemoteView: UIViewControllerRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let activity: RemoteActivityManager
         var allowedHost: String?
+        var connectionURL: URL?
 
-        init(activity: RemoteActivityManager, allowedHost: String?) {
+        init(activity: RemoteActivityManager, allowedHost: String?, connectionURL: URL) {
             self.activity = activity
             self.allowedHost = allowedHost
+            self.connectionURL = connectionURL
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let payload = message.body as? [String: Any],
                   let type = payload["type"] as? String else { return }
             if type == "haptic" {
-                let generator = UISelectionFeedbackGenerator()
+                let generator = UIImpactFeedbackGenerator(style: .heavy)
                 generator.prepare()
-                generator.selectionChanged()
+                generator.impactOccurred(intensity: 0.9)
+            } else if type == "pairing" {
+                let key = payload["key"] as? String ?? ""
+                if key.isEmpty {
+                    TVConnectionStore.clear()
+                } else if let connectionURL {
+                    TVConnectionStore.save(baseURL: connectionURL, key: key)
+                }
             } else if type == "status" {
                 activity.update(
                     tvName: payload["tv"] as? String ?? "TV",

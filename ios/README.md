@@ -2,7 +2,7 @@
 
 This native iOS shell opens Webmote's existing TV-hosted remote in a full-screen `WKWebView`. The TV keeps hosting the interface; this app does not run a remote service in the background. It adds UIKit selection haptics for remote commands and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
 
-The app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
+The minimal app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
 
 ![DreamOS Remote app icon](DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png)
 
@@ -29,6 +29,7 @@ The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` s
 
 - Minimum deployment target: iOS 16.1. Live Activities must be allowed in iOS settings. Dynamic Island presentation requires an iPhone model with Dynamic Island.
 - The ActivityKit status updates while the remote page is active and polling the TV. iOS controls how long Live Activities remain visible.
+- On iOS 17 and newer, expand the Dynamic Island to use the volume down/up buttons. These send the paired Webmote volume command over the local network; the pairing key stays in the iPhone Keychain and is not stored in Live Activity data.
 - The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
 - The native app hides the browser and system chrome while remote controls are on screen. The page still respects display cutouts and home-indicator safe areas.
 - Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.

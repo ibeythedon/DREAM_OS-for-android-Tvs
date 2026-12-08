@@ -51,8 +51,8 @@ installed apps. The template does not disable or uninstall any apps.
 
 ## iPhone remote app
 
-The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds iPhone haptics, and
-shows the TV name, current app and volume in a Live Activity. It includes a matching liquid-glass remote app icon.
+The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds stronger iPhone haptics, and
+shows the TV name, current app and volume in a Live Activity. On iOS 17 and newer, expand the Dynamic Island for volume controls. It includes a minimal matching app icon.
 On first launch, enter the Webmote address shown
 on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
 install or host software on the TV.
