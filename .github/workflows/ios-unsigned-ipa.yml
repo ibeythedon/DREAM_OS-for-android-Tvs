@@ -44,6 +44,8 @@ jobs:
           ditto "$app_path" "out/Payload/DreamOS Remote.app"
           (cd out && ditto -c -k --norsrc --keepParent Payload DreamOSRemote-unsigned.ipa)
       - name: Capture full-screen Simulator preview
+        timeout-minutes: 4
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -59,10 +61,11 @@ jobs:
           mkdir -p out
           xcrun simctl io "$device_id" screenshot out/remote-simulator.png
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: DreamOSRemote-unsigned-IPA
           path: |
             out/DreamOSRemote-unsigned.ipa
             out/remote-simulator.png
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
