@@ -40,8 +40,9 @@ struct RemoteControlView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let topInset = max(geometry.safeAreaInsets.top, 52)
-            let bottomInset = max(geometry.safeAreaInsets.bottom, 30)
+            let topInset = max(geometry.safeAreaInsets.top, 58)
+            // The app hides the home indicator, so keep the dock flush to the bottom edge.
+            let bottomInset: CGFloat = 0
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
             let scale = min(1.16, max(0.72, usableHeight / 700))
             let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.27), 190 * scale)

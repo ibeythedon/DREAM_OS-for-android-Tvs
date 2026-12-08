@@ -7,6 +7,8 @@ struct DreamOSRemoteApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(activity: activity)
+                .background(Color.black.ignoresSafeArea())
+                .ignoresSafeArea(.container)
                 .preferredColorScheme(.dark)
         }
     }
