@@ -88,6 +88,8 @@ struct WebRemoteView: UIViewControllerRepresentable {
       const style = document.createElement('style');
       style.textContent = `
         html, body { width: 100% !important; height: 100% !important; min-height: 100% !important; overflow-x: hidden !important; }
+        html, body, .app { background-color: #000 !important; background-image: none !important; }
+        body::before { content: none !important; display: none !important; }
         body { min-height: 100svh !important; min-height: 100dvh !important; }
         .app { width: 100% !important; height: 100svh !important; height: 100dvh !important; min-height: 0 !important; max-width: none !important; }
         @media (max-width: 460px) { .app { gap: 12px !important; padding-top: calc(env(safe-area-inset-top) + 8px) !important; padding-bottom: calc(env(safe-area-inset-bottom) + 10px) !important; } }
@@ -174,7 +176,7 @@ final class RemoteScreenController: UIViewController {
 
     override func loadView() {
         let root = UIView()
-        root.backgroundColor = UIColor(red: 0.027, green: 0.047, blue: 0.078, alpha: 1)
+        root.backgroundColor = .black
         view = root
     }
 
