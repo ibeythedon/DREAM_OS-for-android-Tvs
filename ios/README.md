@@ -14,7 +14,7 @@ The remote page and pairing API remain the ones served by Webmote. On first laun
 
 The repository includes a macOS GitHub Actions workflow at `.github/workflows/ios-unsigned-ipa.yml`. Run **Build unsigned iOS IPA** from the Actions tab. It creates an unsigned `.ipa` artifact that can be signed for your device with your chosen sideloading/signing tool. This artifact is not ready to install until signed and provisioned.
 
-The latest unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS). See the [GitHub Releases page](https://github.com/ibeythedon/DREAM_OS-for-android-Tvs/releases) for the paired TV-host APK required for brightness and HDMI 1 controls.
+The checked-in IPA and `SHA256SUMS` are the v2.0 baseline. The v2.0.1 IPA and v0.8.1 TV-host APK are attached to the corresponding GitHub release; later builds are available from the Actions workflow.
 
 The workflow uses macOS, Xcode, and XcodeGen because Apple does not provide Xcode or iOS SDK tooling for Windows. To build locally, install Xcode and XcodeGen on a Mac, then:
 

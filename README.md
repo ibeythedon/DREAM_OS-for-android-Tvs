@@ -63,7 +63,7 @@ To build an unsigned IPA, push a change to this repository or manually run **Bui
 GitHub Actions tab, then download the `DreamOSRemote-unsigned-IPA` artifact from the completed run. Sign the IPA
 with your own Apple signing method before installing it. The build uses GitHub's macOS runner because Apple's
 iOS SDK and Xcode are required. Dynamic Island presentation requires a compatible iPhone; Live Activities need
-iOS 16.1 or newer. The checked-in unsigned IPA is the v2.0 release copy. For v2.0.1, download the latest `DreamOSRemote-unsigned-IPA` artifact from **Build unsigned iOS IPA** in the repository Actions tab. See [`ios/README.md`](ios/README.md) for signing details.
+iOS 16.1 or newer. The checked-in IPA is the v2.0 baseline. The v2.0.1 unsigned IPA, Webmote host APK, and SHA-256 checksums are on the latest GitHub Release; later source builds are available from **Build unsigned iOS IPA** in the repository Actions tab. See [`ios/README.md`](ios/README.md) for signing details.
 
 ## What you need
 

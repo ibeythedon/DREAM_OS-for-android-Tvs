@@ -6,7 +6,7 @@ The DreamOS iPhone remote talks to Webmote running on the TV. Host v0.8.1 improv
 - A paired `POST /api/input` control for HDMI 1, which is the PlayStation 5 input on the documented TCL RT2851 setup.
 - Interactive-window lookup plus a spatial focus fallback for Settings screens that do not expose useful focus-search results.
 
-It does not replace or disable the stock launcher or any TV package. The v0.8.0 APK remains available with the DreamOS Remote 2.0 GitHub release. Build v0.8.1 from the source patch below.
+It does not replace or disable the stock launcher or any TV package. The v0.8.1 APK is attached to DreamOS Remote 2.0.1; v0.8.0 remains attached to 2.0. Build v0.8.1 from the source patch below.
 
 ## Build from source
 
