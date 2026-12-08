@@ -20,8 +20,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dreamos.webmote
         PRODUCT_NAME: DreamOS Remote
-        GENERATE_INFOPLIST_FILE: YES
     info:
+      path: Config/App-Info.plist
       properties:
         CFBundleDisplayName: DreamOS Remote
         NSSupportsLiveActivities: true
@@ -43,8 +43,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dreamos.webmote.liveactivity
         PRODUCT_NAME: DreamOSRemoteLiveActivity
         APPLICATION_EXTENSION_API_ONLY: YES
-        GENERATE_INFOPLIST_FILE: YES
     info:
+      path: Config/LiveActivity-Info.plist
       properties:
         CFBundleDisplayName: DreamOS Remote Activity
         NSExtension:
