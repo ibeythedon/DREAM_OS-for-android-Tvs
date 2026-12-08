@@ -51,7 +51,7 @@ struct RemoteControlView: View {
             let bottomInset: CGFloat = 0
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
             let scale = min(1.16, max(0.72, usableHeight / 720))
-            let padSize = min(min(geometry.size.width * 0.58, usableHeight * 0.31), 236 * scale)
+            let padSize = min(min(geometry.size.width * 0.63, usableHeight * 0.34), 254 * scale)
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
@@ -101,10 +101,10 @@ struct RemoteControlView: View {
             Button { model.send("power") } label: {
                 Image(systemName: "power")
                     .font(.system(size: 27 * scale, weight: .medium))
-                    .foregroundStyle(Color(red: 1, green: 0.60, blue: 0.68))
+                    .foregroundStyle(Color(red: 1, green: 0.16, blue: 0.20))
                     .frame(width: 64 * scale, height: 64 * scale)
-                    .background(RemotePalette.button, in: Circle())
-                    .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+                    .background(Color(red: 0.28, green: 0.015, blue: 0.025), in: Circle())
+                    .overlay(Circle().stroke(Color.red.opacity(0.58), lineWidth: 1.2))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Power")
@@ -149,6 +149,8 @@ struct RemoteControlView: View {
             directionPadSection(size: padSize, scale: scale)
             volumeControlBar(scale: scale)
                 .padding(.top, 10 * scale)
+            brightnessControlBar(scale: scale)
+                .padding(.top, 6 * scale)
             Spacer(minLength: 12 * scale)
             screenshotControlRow(scale: scale)
             backButton(scale: scale).padding(.top, 7 * scale)
@@ -255,14 +257,6 @@ struct RemoteControlView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ))
-            VStack(spacing: size * 0.035) {
-                Image(systemName: "hand.draw")
-                    .font(.system(size: size * 0.18, weight: .light))
-                Text("SWIPE OR TAP")
-                    .font(.system(size: size * 0.055, weight: .medium))
-                    .tracking(1.1)
-            }
-            .foregroundStyle(RemotePalette.text.opacity(0.62))
             pad.strokeBorder(Color.white.opacity(0.19), lineWidth: 1)
             pad.strokeBorder(LinearGradient(
                 colors: [Color.white.opacity(0.16), .clear, Color.white.opacity(0.05)],
@@ -316,6 +310,39 @@ struct RemoteControlView: View {
         }
         .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
         .frame(maxWidth: .infinity)
+    }
+
+    private func brightnessControlBar(scale: CGFloat) -> some View {
+        HStack(spacing: 10 * scale) {
+            Image(systemName: "sun.max.fill")
+                .font(.system(size: 15 * scale, weight: .medium))
+                .foregroundStyle(RemotePalette.muted)
+                .frame(width: 20 * scale)
+            Slider(value: Binding(
+                get: { Double(model.brightness) },
+                set: { model.previewBrightness(Int($0.rounded())) }
+            ), in: 0...100, onEditingChanged: { editing in
+                if !editing { model.setBrightness(model.brightness) }
+            })
+            .tint(.white)
+            .frame(height: 30 * scale)
+            .disabled(!model.isConnected || !model.brightnessAvailable)
+            .accessibilityLabel("TV brightness")
+            Text(model.brightnessAvailable ? "\(model.brightness)%" : "TV setup")
+                .font(.system(size: 11 * scale, weight: .medium, design: .rounded))
+                .foregroundStyle(model.brightnessAvailable ? RemotePalette.text : RemotePalette.muted)
+                .monospacedDigit()
+                .frame(minWidth: 42 * scale, alignment: .trailing)
+        }
+        .padding(.horizontal, 14 * scale)
+        .frame(maxWidth: .infinity)
+        .frame(height: 42 * scale)
+        .background {
+            Capsule().fill(RemotePalette.button)
+            Capsule().fill(.ultraThinMaterial).opacity(0.22)
+        }
+        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+        .accessibilityHint(model.brightnessAvailable ? "Slide to adjust the TV display brightness." : "Allow display brightness control in Webmote on the TV.")
     }
 
     private var controlRow: some View {
@@ -638,7 +665,13 @@ private struct AppMark: View {
     var body: some View {
         Group {
             if useVectorMark {
-                if app.label.localizedCaseInsensitiveContains("youtube") {
+                if app.inputID != nil {
+                    Image(systemName: "gamecontroller.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .padding(size * 0.14)
+                        .foregroundStyle(RemotePalette.text)
+                } else if app.label.localizedCaseInsensitiveContains("youtube") {
                     Image(systemName: "play.rectangle.fill")
                         .resizable()
                         .scaledToFit()
@@ -719,9 +752,11 @@ private struct RemoteKeyboardSheet: View {
 private struct TVApp: Decodable, Identifiable {
     let label: String
     let pkg: String
-    var id: String { pkg }
+    var inputID: String? = nil
+    var id: String { inputID.map { "input:\($0)" } ?? "app:\(pkg)" }
 
     var shortLabel: String {
+        if inputID != nil { return "PlayStation HDMI" }
         if label.localizedCaseInsensitiveContains("prime") { return "Prime Video" }
         if label.localizedCaseInsensitiveContains("youtube") { return "YouTube" }
         if label.localizedCaseInsensitiveContains("netflix") { return "Netflix" }
@@ -729,6 +764,7 @@ private struct TVApp: Decodable, Identifiable {
     }
 
     var fallbackMark: String {
+        if inputID != nil { return "PS5" }
         if label.localizedCaseInsensitiveContains("netflix") { return "N" }
         if label.localizedCaseInsensitiveContains("youtube") { return "▶" }
         if label.localizedCaseInsensitiveContains("prime") { return "prime" }
@@ -742,9 +778,11 @@ private struct TVStatus: Decodable {
     let volume: Int?
     let maxVolume: Int?
     let muted: Bool?
+    let brightness: Int?
+    let brightnessAvailable: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case tv, app, volume, muted
+        case tv, app, volume, muted, brightness, brightnessAvailable
         case maxVolume = "max"
     }
 }
@@ -755,6 +793,8 @@ private final class RemoteControlModel: ObservableObject {
     @Published var currentApp = "Connecting…"
     @Published var volume = 0
     @Published var maxVolume = 100
+    @Published var brightness = 50
+    @Published var brightnessAvailable = false
     @Published var isMuted = false
     @Published var isConnected = false
     @Published var needsPairing = false
@@ -770,10 +810,12 @@ private final class RemoteControlModel: ObservableObject {
     let isSimulatorPreview: Bool
     private var key: String?
     private var volumeTask: Task<Void, Never>?
+    private var brightnessTask: Task<Void, Never>?
 
     var favoriteApps: [TVApp] {
-        let wanted: [(String, String)] = [("youtube", "YouTube"), ("netflix", "Netflix"), ("prime", "Prime Video")]
-        return wanted.compactMap { token, _ in apps.first { $0.label.localizedCaseInsensitiveContains(token) } }
+        let wanted = [("youtube", "YouTube"), ("netflix", "Netflix")]
+        let installed = wanted.compactMap { token, _ in apps.first { $0.label.localizedCaseInsensitiveContains(token) } }
+        return installed + [TVApp(label: "PlayStation HDMI", pkg: "", inputID: "HDMI1")]
     }
 
     init(baseURL: URL, activity: RemoteActivityManager) {
@@ -786,6 +828,14 @@ private final class RemoteControlModel: ObservableObject {
         #endif
         if isSimulatorPreview {
             currentApp = "Simulator Preview"
+            volume = 25
+            brightness = 62
+            brightnessAvailable = true
+            apps = [
+                TVApp(label: "YouTube", pkg: "com.google.android.youtube.tv"),
+                TVApp(label: "Netflix", pkg: "com.netflix.ninja")
+            ]
+            appsLoaded = true
             return
         }
         if let saved = TVConnectionStore.load(), saved.baseURL.host == baseURL.host, saved.baseURL.port == baseURL.port {
@@ -819,6 +869,8 @@ private final class RemoteControlModel: ObservableObject {
             currentApp = status.app ?? "Connected"
             volume = status.volume ?? volume
             maxVolume = max(1, status.maxVolume ?? maxVolume)
+            brightness = min(100, max(0, status.brightness ?? brightness))
+            brightnessAvailable = status.brightnessAvailable ?? false
             isMuted = status.muted ?? isMuted
             isConnected = true
             await activity.update(tvName: tvName, application: currentApp, volume: volume, maxVolume: maxVolume, connected: true)
@@ -850,7 +902,7 @@ private final class RemoteControlModel: ObservableObject {
     }
 
     func loadIcon(for app: TVApp) async {
-        guard icons[app.pkg] == nil, key != nil else { return }
+        guard app.inputID == nil, icons[app.pkg] == nil, key != nil else { return }
         do {
             let (data, _) = try await request(path: ["api", "icon", app.pkg + ".png"])
             if let image = UIImage(data: data) { icons[app.pkg] = image }
@@ -913,11 +965,32 @@ private final class RemoteControlModel: ObservableObject {
         }
     }
 
+    func previewBrightness(_ value: Int) {
+        brightness = min(max(value, 0), 100)
+    }
+
+    func setBrightness(_ value: Int) {
+        previewBrightness(value)
+        brightnessTask?.cancel()
+        haptic()
+        brightnessTask = Task {
+            do {
+                try await Task.sleep(nanoseconds: 180_000_000)
+                _ = try await request(path: ["api", "brightness"], method: "POST", body: ["level": brightness])
+                await refresh()
+            } catch { await refresh() }
+        }
+    }
+
     func launch(_ app: TVApp) {
         haptic()
         Task {
             do {
-                _ = try await request(path: ["api", "launch"], method: "POST", body: ["pkg": app.pkg])
+                if let inputID = app.inputID {
+                    _ = try await request(path: ["api", "input"], method: "POST", body: ["id": inputID])
+                } else {
+                    _ = try await request(path: ["api", "launch"], method: "POST", body: ["pkg": app.pkg])
+                }
                 try? await Task.sleep(nanoseconds: 700_000_000)
                 await refresh()
             } catch { }

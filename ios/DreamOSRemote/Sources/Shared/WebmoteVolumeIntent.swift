@@ -7,28 +7,43 @@ struct WebmoteVolumeIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Change TV volume"
     @Parameter(title: "Direction")
     var delta: Int
+    @Parameter(title: "Volume level")
+    var level: Int
 
     init() {
         delta = 1
+        level = -1
     }
 
     init(delta: Int) {
         self.delta = delta
+        level = -1
+    }
+
+    init(level: Int) {
+        delta = 0
+        self.level = level
     }
 
     func perform() async throws -> some IntentResult {
-        guard delta == -1 || delta == 1,
-              let connection = TVConnectionStore.load() else {
+        guard let connection = TVConnectionStore.load() else {
             throw VolumeIntentError.notPaired
         }
 
-        let key = delta > 0 ? "vol_up" : "vol_down"
-        var command = URLRequest(url: endpoint("/api/key", base: connection.baseURL))
+        var command: URLRequest
+        if level >= 0 {
+            command = URLRequest(url: endpoint("/api/volume", base: connection.baseURL))
+            command.httpBody = try JSONSerialization.data(withJSONObject: ["level": level])
+        } else {
+            guard delta == -1 || delta == 1 else { throw VolumeIntentError.commandFailed }
+            command = URLRequest(url: endpoint("/api/key", base: connection.baseURL))
+            let key = delta > 0 ? "vol_up" : "vol_down"
+            command.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
+        }
         command.httpMethod = "POST"
         command.timeoutInterval = 5
         command.setValue("application/json", forHTTPHeaderField: "Content-Type")
         command.setValue(connection.key, forHTTPHeaderField: "X-Webmote-Key")
-        command.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
 
         let (_, commandResponse) = try await URLSession.shared.data(for: command)
         guard (commandResponse as? HTTPURLResponse)?.statusCode == 200 else {

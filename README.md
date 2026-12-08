@@ -55,7 +55,7 @@ The optional iOS app opens the Webmote page hosted by your TV in a full-screen v
 shows the TV name, current app and volume in a Live Activity. On iOS 17 and newer, expand the Dynamic Island for volume controls. It includes a minimal matching app icon.
 On first launch, enter the Webmote address shown
 on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
-install or host software on the TV.
+install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.0 update; brightness also requires allowing Webmote to modify system settings on the TV.
 
 To build an unsigned IPA, push a change to this repository or manually run **Build unsigned iOS IPA** from the
 GitHub Actions tab, then download the `DreamOSRemote-unsigned-IPA` artifact from the completed run. Sign the IPA

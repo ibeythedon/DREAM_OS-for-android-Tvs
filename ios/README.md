@@ -1,6 +1,6 @@
 # DreamOS Remote for iPhone
 
-This is a native SwiftUI remote for Webmote. The TV continues to host the Webmote service; the iPhone draws its own size-aware black remote interface and calls the paired TV's local API for keys, volume, apps, and status. It adds strong command haptics and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
+This is a native SwiftUI remote for Webmote. The TV continues to host the Webmote service; the iPhone draws its own size-aware black remote interface and calls the paired TV's local API for keys, volume, brightness, HDMI input, apps, and status. It adds strong command haptics and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
 
 The minimal app icon is stored in `DreamOSRemote/Sources/App/Assets.xcassets/AppIcon.appiconset/`; its editable vector artwork is `DreamOSRemote/Design/AppIcon.svg`.
 
@@ -12,7 +12,7 @@ The remote page and pairing API remain the ones served by Webmote. On first laun
 
 The repository includes a macOS GitHub Actions workflow at `.github/workflows/ios-unsigned-ipa.yml`. Run **Build unsigned iOS IPA** from the Actions tab. It creates an unsigned `.ipa` artifact that can be signed for your device with your chosen sideloading/signing tool. This artifact is not ready to install until signed and provisioned.
 
-The current unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS).
+The latest unsigned build is also checked into [`releases/DreamOSRemote-unsigned.ipa`](releases/DreamOSRemote-unsigned.ipa); its checksum is in [`releases/SHA256SUMS`](releases/SHA256SUMS). See the GitHub Releases page for the paired TV-host APK required for brightness and HDMI 1 controls.
 
 The workflow uses macOS, Xcode, and XcodeGen because Apple does not provide Xcode or iOS SDK tooling for Windows. To build locally, install Xcode and XcodeGen on a Mac, then:
 
@@ -31,9 +31,9 @@ The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` s
 
 - Minimum deployment target: iOS 16.1. Live Activities must be allowed in iOS settings. Dynamic Island presentation requires an iPhone model with Dynamic Island.
 - The ActivityKit status updates while the remote page is active and polling the TV. iOS controls how long Live Activities remain visible.
-- On iOS 17 and newer, expand the Dynamic Island to use the volume down/up buttons. These send the paired Webmote volume command over the local network; the pairing key stays in the iPhone Keychain and is not stored in Live Activity data.
+- On iOS 17 and newer, expand the Dynamic Island and tap one of eleven volume levels (0–100%). Apple's Live Activity API does not expose a draggable slider. The levels send the paired Webmote volume command over the local network; the pairing key stays in the iPhone Keychain and is not stored in Live Activity data.
 - The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
 - The native app hides browser chrome, keeps iOS status indicators visible, and respects display cutouts and home-indicator safe areas.
-- The remote view uses a square glass touchpad: swipe to send directional navigation, or tap to send OK. The shortcut row only shows Netflix, YouTube, or Prime Video when the paired TV reports that app as installed; it uses crisp vector marks on black tiles, while the Apps page uses the TV-reported app icons.
+- The remote view uses a larger square glass touchpad: swipe to send directional navigation, or tap to send OK. The shortcut row shows Netflix and YouTube when the paired TV reports them as installed, plus a PlayStation HDMI shortcut for HDMI 1. The app uses crisp vector marks on black tiles, while the Apps page uses TV-reported app icons. The brightness slider requires the companion TV host update and its Display brightness permission.
 - The bottom bar contains Remote, Apps, More, and Settings. The remote has a larger center swipe/tap pad, a full-width horizontal volume slider with a live level readout, and volume, channel, home, playback, and back controls. More contains Recent Apps, Keyboard, and Number Pad shortcuts.
 - Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.
