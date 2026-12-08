@@ -16,14 +16,14 @@ private enum RemotePalette {
 private enum RemoteTab: String, CaseIterable {
     case remote = "Remote"
     case apps = "Apps"
-    case cast = "Cast"
+    case more = "More"
     case settings = "Settings"
 
     var symbol: String {
         switch self {
         case .remote: return "rectangle.portrait"
         case .apps: return "square.grid.2x2"
-        case .cast: return "dot.radiowaves.left.and.right"
+        case .more: return "ellipsis.circle"
         case .settings: return "gearshape"
         }
     }
@@ -31,8 +31,13 @@ private enum RemoteTab: String, CaseIterable {
 
 struct RemoteControlView: View {
     @StateObject private var model: RemoteControlModel
+#if DEBUG
+    @State private var selectedTab: RemoteTab = ProcessInfo.processInfo.arguments.contains("-dreamOSMorePreview") ? .more : .remote
+#else
     @State private var selectedTab: RemoteTab = .remote
+#endif
     @State private var showKeyboard = false
+    @State private var showNumericKeyboard = false
 
     init(url: URL, activity: RemoteActivityManager) {
         _model = StateObject(wrappedValue: RemoteControlModel(baseURL: url, activity: activity))
@@ -58,8 +63,8 @@ struct RemoteControlView: View {
                     } else if selectedTab == .apps {
                         appsPage
                             .frame(maxHeight: .infinity)
-                    } else if selectedTab == .cast {
-                        castPage
+                    } else if selectedTab == .more {
+                        morePage(scale: scale)
                             .frame(maxHeight: .infinity)
                     } else {
                         remotePage(padSize: padSize, scale: scale)
@@ -77,7 +82,7 @@ struct RemoteControlView: View {
         .ignoresSafeArea(.container, edges: .vertical)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showKeyboard) {
-            RemoteKeyboardSheet(model: model)
+            RemoteKeyboardSheet(model: model, numericOnly: showNumericKeyboard)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -142,9 +147,7 @@ struct RemoteControlView: View {
     private func remotePage(padSize: CGFloat, scale: CGFloat) -> some View {
         VStack(spacing: 0) {
             directionPadSection(size: padSize, scale: scale)
-            Spacer(minLength: 8 * scale)
-            utilityPill(scale: scale)
-            Spacer(minLength: 10 * scale)
+            Spacer(minLength: 16 * scale)
             screenshotControlRow(scale: scale)
             backButton(scale: scale).padding(.top, 7 * scale)
             Spacer(minLength: 9 * scale)
@@ -154,69 +157,8 @@ struct RemoteControlView: View {
     }
 
     private func directionPadSection(size: CGFloat, scale: CGFloat) -> some View {
-        HStack(spacing: 5 * scale) {
-            VStack(spacing: 10 * scale) {
-                sideCommand("gearshape", title: "SETUP", command: "settings", scale: scale)
-                sideCommand("rectangle.portrait.and.arrow.right", title: "EXIT", command: "back", scale: scale)
-            }
-            .frame(width: 48 * scale)
-            directionPad(size: size)
-                .frame(maxWidth: .infinity)
-            VStack(spacing: 10 * scale) {
-                // The service exposes Settings but no direct source chooser command.
-                sideCommand("rectangle.on.rectangle", title: "SOURCE", command: "settings", scale: scale)
-                sideCommand("list.bullet", title: "CH-LIST", command: nil, scale: scale)
-            }
-            .frame(width: 48 * scale)
-        }
-        .frame(maxWidth: .infinity, minHeight: size)
-    }
-
-    private func sideCommand(_ symbol: String, title: String, command: String?, scale: CGFloat) -> some View {
-        Button {
-            if let command { model.send(command) }
-            else { selectedTab = .apps; Task { await model.loadApps() } }
-        } label: {
-            VStack(spacing: 3 * scale) {
-                Image(systemName: symbol).font(.system(size: 16 * scale, weight: .regular))
-                Text(title).font(.system(size: 7.5 * scale, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(RemotePalette.muted)
-            .frame(width: 46 * scale, height: 48 * scale)
-            .background(RemotePalette.button, in: Circle())
-            .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title == "SOURCE" ? "Source: open TV settings" : title)
-    }
-
-    private func utilityPill(scale: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            utilityButton("square.stack.3d.up", title: "Recent apps", scale: scale) { model.send("recents") }
-            utilityButton("keyboard", title: "Keyboard", scale: scale) { showKeyboard = true }
-            Button { showKeyboard = true } label: {
-                Text("123")
-                    .font(.system(size: 10 * scale, weight: .medium))
-                    .foregroundStyle(RemotePalette.muted)
-                    .frame(width: 40 * scale, height: 30 * scale)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open keyboard")
-        }
-        .padding(3 * scale)
-        .background(RemotePalette.button, in: Capsule())
-        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
-    }
-
-    private func utilityButton(_ symbol: String, title: String, scale: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13 * scale, weight: .medium))
-                .foregroundStyle(RemotePalette.muted)
-                .frame(width: 42 * scale, height: 30 * scale)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        directionPad(size: size)
+            .frame(maxWidth: .infinity, minHeight: size)
     }
 
     private func screenshotControlRow(scale: CGFloat) -> some View {
@@ -502,21 +444,96 @@ struct RemoteControlView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var castPage: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "airplayvideo")
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(RemotePalette.muted)
-            Text("Casting")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(RemotePalette.text)
-            Text("Start casting from an app on your phone. Your TV’s casting features remain available.")
-                .font(.system(size: 13))
-                .foregroundStyle(RemotePalette.muted)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
+    private func morePage(scale: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 14 * scale) {
+            VStack(alignment: .leading, spacing: 5 * scale) {
+                Text("More")
+                    .font(.system(size: 25 * scale, weight: .semibold))
+                    .foregroundStyle(RemotePalette.text)
+                Text("Quick controls for your TV")
+                    .font(.system(size: 13 * scale))
+                    .foregroundStyle(RemotePalette.muted)
+            }
+            .padding(.bottom, 4 * scale)
+
+            moreActionCard(
+                symbol: "square.stack.3d.up",
+                title: "Recent Apps",
+                detail: "Open the TV’s recent apps",
+                scale: scale
+            ) {
+                model.send("recents")
+            }
+            moreActionCard(
+                symbol: "keyboard",
+                title: "Keyboard",
+                detail: "Type text on your TV",
+                scale: scale
+            ) {
+                showNumericKeyboard = false
+                showKeyboard = true
+            }
+            moreActionCard(
+                symbol: "123",
+                title: "Number Pad",
+                detail: "Enter numbers with the phone keypad",
+                scale: scale
+            ) {
+                showNumericKeyboard = true
+                showKeyboard = true
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20 * scale)
+        .padding(.top, 22 * scale)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func moreActionCard(
+        symbol: String,
+        title: String,
+        detail: String,
+        scale: CGFloat,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14 * scale) {
+                Group {
+                    if symbol == "123" {
+                        Text(symbol)
+                            .font(.system(size: 15 * scale, weight: .semibold, design: .rounded))
+                            .foregroundStyle(RemotePalette.text)
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.system(size: 21 * scale, weight: .medium))
+                            .foregroundStyle(RemotePalette.text)
+                    }
+                }
+                .frame(width: 48 * scale, height: 48 * scale)
+                .background(RemotePalette.button, in: RoundedRectangle(cornerRadius: 15 * scale, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 15 * scale, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+
+                VStack(alignment: .leading, spacing: 4 * scale) {
+                    Text(title)
+                        .font(.system(size: 15 * scale, weight: .semibold))
+                        .foregroundStyle(RemotePalette.text)
+                    Text(detail)
+                        .font(.system(size: 11 * scale))
+                        .foregroundStyle(RemotePalette.muted)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12 * scale, weight: .semibold))
+                    .foregroundStyle(RemotePalette.muted)
+            }
+            .padding(14 * scale)
+            .background(RemotePalette.panel, in: RoundedRectangle(cornerRadius: 22 * scale, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22 * scale, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title). \(detail)")
     }
 
     private var pairingPanel: some View {
@@ -571,8 +588,8 @@ struct RemoteControlView: View {
                     case .apps:
                         selectedTab = .apps
                         Task { await model.loadApps() }
-                    case .cast:
-                        selectedTab = .cast
+                    case .more:
+                        selectedTab = .more
                     case .settings:
                         model.send("settings")
                     }
@@ -649,16 +666,18 @@ private struct AppMark: View {
 
 private struct RemoteKeyboardSheet: View {
     @ObservedObject var model: RemoteControlModel
+    let numericOnly: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Type on the TV")
+            Text(numericOnly ? "Enter a number" : "Type on the TV")
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(RemotePalette.text)
             TextField("Enter text", text: $text)
                 .textFieldStyle(.roundedBorder)
+                .keyboardType(numericOnly ? .numberPad : .default)
                 .submitLabel(.send)
                 .onSubmit { submit() }
             Button("Send") { submit() }

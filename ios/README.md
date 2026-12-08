@@ -35,5 +35,5 @@ The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` s
 - The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
 - The native app hides browser chrome, keeps iOS status indicators visible, and respects display cutouts and home-indicator safe areas.
 - The remote view uses a square glass touchpad: swipe to send directional navigation, or tap to send OK. The shortcut row only shows Netflix, YouTube, or Prime Video when the paired TV reports that app as installed; it uses crisp vector marks on black tiles, while the Apps page uses the TV-reported app icons.
-- The bottom bar follows the reference with Remote, Apps, Cast, and Settings. The compact remote also includes Setup, Source, Exit, and CH-LIST side buttons; Source opens TV Settings because the current Webmote service does not expose a direct input picker, and CH-LIST opens the app list. The CH rocker sends up/down navigation keys, so channel switching depends on the TV's current screen.
+- The bottom bar contains Remote, Apps, More, and Settings. The remote keeps its center swipe/tap pad and volume, channel, home, playback, and back controls. More contains Recent Apps, Keyboard, and Number Pad shortcuts.
 - Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.

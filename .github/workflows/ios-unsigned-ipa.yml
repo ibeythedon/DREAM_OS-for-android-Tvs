@@ -44,7 +44,7 @@ jobs:
           ditto "$app_path" "out/Payload/DreamOS Remote.app"
           (cd out && ditto -c -k --norsrc --keepParent Payload DreamOSRemote-unsigned.ipa)
       - name: Capture full-screen Simulator preview
-        timeout-minutes: 4
+        timeout-minutes: 6
         continue-on-error: true
         shell: bash
         run: |
@@ -60,6 +60,10 @@ jobs:
           sleep 3
           mkdir -p out
           xcrun simctl io "$device_id" screenshot out/remote-simulator.png
+          xcrun simctl terminate "$device_id" com.dreamos.webmote
+          xcrun simctl launch "$device_id" com.dreamos.webmote -tvAddress http://127.0.0.1:1 -dreamOSSimulatorPreview YES -dreamOSMorePreview YES
+          sleep 2
+          xcrun simctl io "$device_id" screenshot out/more-simulator.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,5 +71,6 @@ jobs:
           path: |
             out/DreamOSRemote-unsigned.ipa
             out/remote-simulator.png
+            out/more-simulator.png
           if-no-files-found: warn
           retention-days: 14
