@@ -16,14 +16,14 @@ private enum RemotePalette {
 private enum RemoteTab: String, CaseIterable {
     case remote = "Remote"
     case apps = "Apps"
-    case keyboard = "Keyboard"
+    case cast = "Cast"
     case settings = "Settings"
 
     var symbol: String {
         switch self {
         case .remote: return "rectangle.portrait"
         case .apps: return "square.grid.2x2"
-        case .keyboard: return "keyboard"
+        case .cast: return "dot.radiowaves.left.and.right"
         case .settings: return "gearshape"
         }
     }
@@ -40,26 +40,34 @@ struct RemoteControlView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let padSize = min(min(geometry.size.width * 0.60, geometry.size.height * 0.30), 248)
+            let scale = min(1, max(0.78, geometry.size.height / 700))
+            let padSize = min(min(geometry.size.width * 0.53, geometry.size.height * 0.29), 220)
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
-                    header
+                    header(scale: scale)
+                        .frame(height: 84 * scale)
+                    Spacer(minLength: 10 * scale)
                     if model.needsPairing {
                         pairingPanel
                             .frame(maxHeight: .infinity)
                     } else if selectedTab == .apps {
                         appsPage
                             .frame(maxHeight: .infinity)
+                    } else if selectedTab == .cast {
+                        castPage
+                            .frame(maxHeight: .infinity)
                     } else {
-                        remotePage(padSize: padSize)
+                        remotePage(padSize: padSize, scale: scale)
                             .frame(maxHeight: .infinity)
                     }
-                    bottomNavigation
+                    Spacer(minLength: 10 * scale)
+                    bottomNavigation(scale: scale)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 6)
-                .padding(.bottom, 5)
+                .padding(.horizontal, 18 * scale)
+                .padding(.top, 4 * scale)
+                .padding(.bottom, 5 * scale)
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
             }
         }
         .preferredColorScheme(.dark)
@@ -77,13 +85,13 @@ struct RemoteControlView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
+    private func header(scale: CGFloat) -> some View {
+        HStack(spacing: 10 * scale) {
             Button { model.send("power") } label: {
                 Image(systemName: "power")
-                    .font(.system(size: 28, weight: .medium))
+                    .font(.system(size: 27 * scale, weight: .medium))
                     .foregroundStyle(Color(red: 1, green: 0.60, blue: 0.68))
-                    .frame(width: 64, height: 64)
+                    .frame(width: 64 * scale, height: 64 * scale)
                     .background(RemotePalette.button, in: Circle())
                     .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
             }
@@ -92,7 +100,7 @@ struct RemoteControlView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.tvName)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 17 * scale, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .foregroundStyle(RemotePalette.text)
@@ -101,7 +109,7 @@ struct RemoteControlView: View {
                         .fill(model.isConnected ? RemotePalette.green : Color.gray)
                         .frame(width: 8, height: 8)
                     Text(model.isConnected ? model.currentApp : "Reconnecting…")
-                        .font(.system(size: 14))
+                        .font(.system(size: 13 * scale))
                         .lineLimit(1)
                         .foregroundStyle(RemotePalette.muted)
                 }
@@ -110,34 +118,181 @@ struct RemoteControlView: View {
 
             Button { model.send("mute") } label: {
                 Image(systemName: model.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: 21 * scale, weight: .medium))
                     .foregroundStyle(RemotePalette.text)
-                    .frame(width: 54, height: 54)
+                    .frame(width: 52 * scale, height: 52 * scale)
                     .background(RemotePalette.button, in: Circle())
                     .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.isMuted ? "Unmute" : "Mute")
         }
-        .padding(10)
+        .padding(9 * scale)
         .frame(maxWidth: .infinity)
         .background(RemotePalette.panel, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).stroke(RemotePalette.line, lineWidth: 1))
     }
 
-    private func remotePage(padSize: CGFloat) -> some View {
+    private func remotePage(padSize: CGFloat, scale: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 7)
-            directionPad(size: padSize)
-            Spacer(minLength: 10)
-            volumeReadout
-            controlRow
-                .padding(.top, 10)
-            Spacer(minLength: 10)
-            favoriteDock
-            Spacer(minLength: 9)
+            directionPadSection(size: padSize, scale: scale)
+            Spacer(minLength: 8 * scale)
+            utilityPill(scale: scale)
+            Spacer(minLength: 10 * scale)
+            screenshotControlRow(scale: scale)
+            backButton(scale: scale).padding(.top, 7 * scale)
+            Spacer(minLength: 9 * scale)
+            screenshotFavoriteDock(scale: scale)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func directionPadSection(size: CGFloat, scale: CGFloat) -> some View {
+        HStack(spacing: 5 * scale) {
+            VStack(spacing: 10 * scale) {
+                sideCommand("gearshape", title: "SETUP", command: "settings", scale: scale)
+                sideCommand("rectangle.portrait.and.arrow.right", title: "EXIT", command: "back", scale: scale)
+            }
+            .frame(width: 48 * scale)
+            directionPad(size: size)
+                .frame(maxWidth: .infinity)
+            VStack(spacing: 10 * scale) {
+                // The service exposes Settings but no direct source chooser command.
+                sideCommand("rectangle.on.rectangle", title: "SOURCE", command: "settings", scale: scale)
+                sideCommand("list.bullet", title: "CH-LIST", command: nil, scale: scale)
+            }
+            .frame(width: 48 * scale)
+        }
+        .frame(maxWidth: .infinity, minHeight: size)
+    }
+
+    private func sideCommand(_ symbol: String, title: String, command: String?, scale: CGFloat) -> some View {
+        Button {
+            if let command { model.send(command) }
+            else { selectedTab = .apps; Task { await model.loadApps() } }
+        } label: {
+            VStack(spacing: 3 * scale) {
+                Image(systemName: symbol).font(.system(size: 16 * scale, weight: .regular))
+                Text(title).font(.system(size: 7.5 * scale, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(RemotePalette.muted)
+            .frame(width: 46 * scale, height: 48 * scale)
+            .background(RemotePalette.button, in: Circle())
+            .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title == "SOURCE" ? "Source: open TV settings" : title)
+    }
+
+    private func utilityPill(scale: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            utilityButton("square.stack.3d.up", title: "Recent apps", scale: scale) { model.send("recents") }
+            utilityButton("keyboard", title: "Keyboard", scale: scale) { showKeyboard = true }
+            Button { showKeyboard = true } label: {
+                Text("123")
+                    .font(.system(size: 10 * scale, weight: .medium))
+                    .foregroundStyle(RemotePalette.muted)
+                    .frame(width: 40 * scale, height: 30 * scale)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open keyboard")
+        }
+        .padding(3 * scale)
+        .background(RemotePalette.button, in: Capsule())
+        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+    }
+
+    private func utilityButton(_ symbol: String, title: String, scale: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13 * scale, weight: .medium))
+                .foregroundStyle(RemotePalette.muted)
+                .frame(width: 42 * scale, height: 30 * scale)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private func screenshotControlRow(scale: CGFloat) -> some View {
+        HStack(spacing: 9 * scale) {
+            screenshotRocker(top: "plus", middle: "VOL", bottom: "minus", up: "vol_up", down: "vol_down", scale: scale)
+            Spacer(minLength: 0)
+            circleCommand("house", command: "home", label: "Home", diameter: 56 * scale)
+            circleCommand("playpause.fill", command: "play_pause", label: "Play or pause", diameter: 56 * scale)
+            Spacer(minLength: 0)
+            screenshotRocker(top: "chevron.up", middle: "CH", bottom: "chevron.down", up: "up", down: "down", scale: scale)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 122 * scale)
+    }
+
+    private func screenshotRocker(top: String, middle: String, bottom: String, up: String, down: String, scale: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            rockerButton(top, command: up, label: middle == "VOL" ? "Volume up" : "Channel up", scale: scale)
+            Text(middle)
+                .font(.system(size: 9 * scale, weight: .medium))
+                .tracking(0.7)
+                .foregroundStyle(RemotePalette.muted)
+            rockerButton(bottom, command: down, label: middle == "VOL" ? "Volume down" : "Channel down", scale: scale)
+        }
+        .frame(width: 46 * scale, height: 122 * scale)
+        .background(RemotePalette.button, in: Capsule())
+        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+    }
+
+    private func rockerButton(_ symbol: String, command: String, label: String, scale: CGFloat) -> some View {
+        Button { model.send(command) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 18 * scale, weight: .medium))
+                .foregroundStyle(RemotePalette.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func backButton(scale: CGFloat) -> some View {
+        Button { model.send("back") } label: {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.system(size: 17 * scale, weight: .medium))
+                .foregroundStyle(RemotePalette.text)
+                .frame(width: 126 * scale, height: 42 * scale)
+                .background(RemotePalette.button, in: Capsule())
+                .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+    }
+
+    private func screenshotFavoriteDock(scale: CGFloat) -> some View {
+        HStack(spacing: 7 * scale) {
+            ForEach(model.favoriteApps) { app in
+                Button { model.launch(app) } label: {
+                    HStack(spacing: 5 * scale) {
+                        AppMark(app: app, image: model.icons[app.pkg], size: 25 * scale)
+                        Text(app.shortLabel)
+                            .font(.system(size: 10 * scale, weight: .semibold))
+                            .foregroundStyle(RemotePalette.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 43 * scale)
+                    .padding(.horizontal, 4 * scale)
+                    .background(Color.black, in: Capsule())
+                    .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(app.label)")
+            }
+            if model.favoriteApps.isEmpty {
+                Text(model.isConnected ? "No shortcuts" : "Waiting for TV")
+                    .font(.system(size: 11 * scale))
+                    .foregroundStyle(RemotePalette.muted)
+                    .frame(maxWidth: .infinity, minHeight: 43 * scale)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func directionPad(size: CGFloat) -> some View {
@@ -272,7 +427,7 @@ struct RemoteControlView: View {
     private func circleCommand(_ symbol: String, command: String, label: String, diameter: CGFloat) -> some View {
         Button { model.send(command) } label: {
             Image(systemName: symbol)
-                .font(.system(size: 24, weight: .medium))
+                .font(.system(size: diameter * 0.38, weight: .medium))
                 .foregroundStyle(RemotePalette.text)
                 .frame(width: diameter, height: diameter)
                 .background(RemotePalette.button, in: Circle())
@@ -355,6 +510,23 @@ struct RemoteControlView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var castPage: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "airplayvideo")
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(RemotePalette.muted)
+            Text("Casting")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(RemotePalette.text)
+            Text("Start casting from an app on your phone. Your TV’s casting features remain available.")
+                .font(.system(size: 13))
+                .foregroundStyle(RemotePalette.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var pairingPanel: some View {
         VStack(spacing: 15) {
             Image(systemName: "tv")
@@ -397,8 +569,8 @@ struct RemoteControlView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var bottomNavigation: some View {
-        HStack(spacing: 3) {
+    private func bottomNavigation(scale: CGFloat) -> some View {
+        HStack(spacing: 3 * scale) {
             ForEach(RemoteTab.allCases, id: \.self) { tab in
                 Button {
                     switch tab {
@@ -407,26 +579,26 @@ struct RemoteControlView: View {
                     case .apps:
                         selectedTab = .apps
                         Task { await model.loadApps() }
-                    case .keyboard:
-                        showKeyboard = true
+                    case .cast:
+                        selectedTab = .cast
                     case .settings:
                         model.send("settings")
                     }
                 } label: {
-                    VStack(spacing: 4) {
+                    VStack(spacing: 3 * scale) {
                         Image(systemName: tab.symbol)
-                            .font(.system(size: 20, weight: .medium))
+                            .font(.system(size: 18 * scale, weight: .medium))
                         Text(tab.rawValue)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10 * scale, weight: .medium))
                     }
                     .foregroundStyle(selectedTab == tab ? RemotePalette.accent : RemotePalette.muted)
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(selectedTab == tab ? Color.white.opacity(0.055) : .clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(5)
+        .padding(4 * scale)
         .background(RemotePalette.panel, in: Capsule())
         .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
     }
