@@ -47,6 +47,8 @@ struct RemoteControlView: View {
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
             let scale = min(1.16, max(0.72, usableHeight / 720))
             let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.26), 190 * scale)
+            let screenHeight = UIScreen.main.bounds.height
+            let viewTop = geometry.frame(in: .global).minY
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
@@ -76,7 +78,7 @@ struct RemoteControlView: View {
             }
             .overlay(alignment: .topLeading) {
                 if model.isSimulatorPreview {
-                    Text("layout h=\(Int(geometry.size.height)) safeTop=\(Int(geometry.safeAreaInsets.top)) inset=\(Int(topInset)) scale=\(Int(scale * 100))")
+                    Text("layout h=\(Int(geometry.size.height)) screen=\(Int(screenHeight)) y=\(Int(viewTop)) safeTop=\(Int(geometry.safeAreaInsets.top)) inset=\(Int(topInset)) scale=\(Int(scale * 100))")
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundStyle(.yellow)
                         .padding(4)
