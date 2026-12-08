@@ -193,10 +193,23 @@ struct RemoteControlView: View {
     }
 
     private func rockerButton(_ symbol: String, command: String, label: String, scale: CGFloat) -> some View {
+        let isDirectionArrow = symbol == "chevron.up" || symbol == "chevron.down"
+        let arrowShape = RoundedRectangle(cornerRadius: 9 * scale, style: .continuous)
         Button { model.send(command) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 18 * scale, weight: .medium))
                 .foregroundStyle(RemotePalette.text)
+                .frame(width: isDirectionArrow ? 30 * scale : nil, height: isDirectionArrow ? 30 * scale : nil)
+                .background {
+                    if isDirectionArrow {
+                        arrowShape.fill(Color.white.opacity(0.075))
+                    }
+                }
+                .overlay {
+                    if isDirectionArrow {
+                        arrowShape.stroke(Color.white.opacity(0.13), lineWidth: 0.8 * scale)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
