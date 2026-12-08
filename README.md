@@ -52,7 +52,7 @@ installed apps. The template does not disable or uninstall any apps.
 ## iPhone remote app
 
 The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds stronger iPhone haptics, and
-shows the TV name, current app and volume in a Live Activity. On iOS 17 and newer, expand the Dynamic Island for volume controls. It includes a minimal matching app icon.
+shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a brightness slider and a PlayStation HDMI 1 shortcut; expanded Dynamic Island volume uses eleven tap-to-set levels because iOS does not provide a draggable Live Activity slider. The brightness and HDMI controls require the companion host update documented in [`android-host/README.md`](android-host/README.md). It includes a minimal matching app icon.
 On first launch, enter the Webmote address shown
 on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
 install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.0 update; brightness also requires allowing Webmote to modify system settings on the TV.
