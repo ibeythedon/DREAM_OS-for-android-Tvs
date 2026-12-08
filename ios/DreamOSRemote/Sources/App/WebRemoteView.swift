@@ -90,6 +90,31 @@ struct WebRemoteView: UIViewControllerRepresentable {
         html, body { width: 100% !important; height: 100% !important; min-height: 100% !important; overflow-x: hidden !important; }
         html, body, .app { background-color: #000 !important; background-image: none !important; }
         body::before { content: none !important; display: none !important; }
+        :root {
+          --bg: #000 !important; --surface: rgba(18,18,20,.94) !important;
+          --surface-2: rgba(28,28,30,.98) !important; --press: rgba(255,255,255,.12) !important;
+          --line: rgba(255,255,255,.14) !important; --text: #f5f5f7 !important;
+          --muted: #a1a1a6 !important; --accent: #e5e5ea !important; --accent-ink: #050505 !important;
+        }
+        .top { background: rgba(12,12,14,.88) !important; border-color: rgba(255,255,255,.12) !important; }
+        .icon, .round, .rocker, .chip {
+          background: rgba(24,24,27,.9) !important; border-color: rgba(255,255,255,.13) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 18px rgba(0,0,0,.4) !important;
+        }
+        /* Keep Webmote's square swipe surface: swipes send directions, taps send OK. */
+        #directionPad, .pad {
+          width: min(74vw, 31vh, 276px) !important; aspect-ratio: 1 / 1 !important;
+          border-radius: 28px !important; background: #0a0a0c !important;
+          border: 1px solid rgba(255,255,255,.14) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 12px 28px rgba(0,0,0,.48) !important;
+        }
+        #directionPad.is-active, .pad.is-active {
+          border-color: rgba(255,255,255,.24) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 12px 28px rgba(0,0,0,.48) !important;
+        }
+        .vol { background: #09090b !important; border-color: rgba(255,255,255,.14) !important; }
+        .vol i { background: linear-gradient(90deg, #b9c0cc, #f5f5f7) !important; box-shadow: none !important; }
+        .sheet { background: rgba(10,10,12,.98) !important; }
         body { min-height: 100svh !important; min-height: 100dvh !important; }
         .app { width: 100% !important; height: 100svh !important; height: 100dvh !important; min-height: 0 !important; max-width: none !important; }
         @media (max-width: 460px) { .app { gap: 12px !important; padding-top: calc(env(safe-area-inset-top) + 8px) !important; padding-bottom: calc(env(safe-area-inset-bottom) + 10px) !important; } }
