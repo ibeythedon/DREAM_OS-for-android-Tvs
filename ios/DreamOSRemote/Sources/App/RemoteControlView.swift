@@ -51,7 +51,7 @@ struct RemoteControlView: View {
             let bottomInset: CGFloat = 0
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
             let scale = min(1.16, max(0.72, usableHeight / 720))
-            let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.26), 190 * scale)
+            let padSize = min(min(geometry.size.width * 0.58, usableHeight * 0.31), 236 * scale)
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
@@ -147,7 +147,9 @@ struct RemoteControlView: View {
     private func remotePage(padSize: CGFloat, scale: CGFloat) -> some View {
         VStack(spacing: 0) {
             directionPadSection(size: padSize, scale: scale)
-            Spacer(minLength: 16 * scale)
+            volumeControlBar(scale: scale)
+                .padding(.top, 10 * scale)
+            Spacer(minLength: 12 * scale)
             screenshotControlRow(scale: scale)
             backButton(scale: scale).padding(.top, 7 * scale)
             Spacer(minLength: 9 * scale)
@@ -284,12 +286,12 @@ struct RemoteControlView: View {
         .accessibilityHint("Swipe in a direction to navigate, or tap to select.")
     }
 
-    private var volumeReadout: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Volume \(model.volume) / \(max(model.maxVolume, 1))")
-                .font(.system(size: 13, weight: .medium))
+    private func volumeControlBar(scale: CGFloat) -> some View {
+        HStack(spacing: 10 * scale) {
+            Image(systemName: model.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 15 * scale, weight: .medium))
                 .foregroundStyle(RemotePalette.muted)
-                .monospacedDigit()
+                .frame(width: 20 * scale)
             Slider(value: Binding(
                 get: { Double(model.volume) },
                 set: { model.previewVolume(Int($0.rounded())) }
@@ -297,8 +299,22 @@ struct RemoteControlView: View {
                 if !editing { model.setVolume(model.volume) }
             })
             .tint(.white)
+            .frame(height: 30 * scale)
             .accessibilityLabel("TV volume")
+            Text("\(model.volume) / \(max(model.maxVolume, 1))")
+                .font(.system(size: 11 * scale, weight: .medium, design: .rounded))
+                .foregroundStyle(RemotePalette.text)
+                .monospacedDigit()
+                .frame(minWidth: 42 * scale, alignment: .trailing)
         }
+        .padding(.horizontal, 14 * scale)
+        .frame(maxWidth: .infinity)
+        .frame(height: 50 * scale)
+        .background {
+            Capsule().fill(RemotePalette.button)
+            Capsule().fill(.ultraThinMaterial).opacity(0.22)
+        }
+        .overlay(Capsule().stroke(RemotePalette.line, lineWidth: 1))
         .frame(maxWidth: .infinity)
     }
 
