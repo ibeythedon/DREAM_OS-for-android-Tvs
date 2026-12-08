@@ -52,6 +52,7 @@ struct RemoteControlView: View {
                 VStack(spacing: 0) {
                     header(scale: scale)
                         .frame(height: 84 * scale)
+                        .background(model.isSimulatorPreview ? Color.red.opacity(0.55) : .clear)
                     if model.needsPairing {
                         pairingPanel
                             .frame(maxHeight: .infinity)
@@ -72,6 +73,15 @@ struct RemoteControlView: View {
                 .padding(.top, topInset + 4 * scale)
                 .padding(.bottom, bottomInset + 4 * scale)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+            }
+            .overlay(alignment: .topLeading) {
+                if model.isSimulatorPreview {
+                    Text("layout h=\(Int(geometry.size.height)) safeTop=\(Int(geometry.safeAreaInsets.top)) inset=\(Int(topInset)) scale=\(Int(scale * 100))")
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.yellow)
+                        .padding(4)
+                        .background(.black.opacity(0.8))
+                }
             }
         }
         .ignoresSafeArea(.container, edges: .vertical)
