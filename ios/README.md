@@ -1,0 +1,30 @@
+# DreamOS Remote for iPhone
+
+This native iOS shell opens Webmote's existing TV-hosted remote in a full-screen `WKWebView`. The TV keeps hosting the interface; this app does not run a remote service in the background. It adds UIKit selection haptics for remote commands and an ActivityKit Live Activity with the TV name, foreground app, and volume. On an iPhone model with Dynamic Island, that Live Activity appears there; other supported iPhones show it on the Lock Screen.
+
+The remote page and pairing API remain the ones served by Webmote. On first launch, enter the address shown on the TV (for example, `192.168.1.20:8080`). The phone and TV must be on the same local network. Pair with the PIN shown by Webmote. The app stores the address locally on the iPhone.
+
+## Build an unsigned IPA
+
+The repository includes a macOS GitHub Actions workflow at `.github/workflows/ios-unsigned-ipa.yml`. Run **Build unsigned iOS IPA** from the Actions tab. It creates an unsigned `.ipa` artifact that can be signed for your device with your chosen sideloading/signing tool. This artifact is not ready to install until signed and provisioned.
+
+The workflow uses macOS, Xcode, and XcodeGen because Apple does not provide Xcode or iOS SDK tooling for Windows. To build locally, install Xcode and XcodeGen on a Mac, then:
+
+```sh
+cd ios/DreamOSRemote
+xcodegen generate
+xcodebuild -project DreamOSRemote.xcodeproj -scheme DreamOSRemote \
+  -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  -derivedDataPath build build
+```
+
+The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` suffix. For device installation, sign the app and its Live Activity extension together and include a provisioning profile for the app's bundle ID `com.dreamos.webmote`.
+
+## Notes
+
+- Minimum deployment target: iOS 16.1. Live Activities must be allowed in iOS settings. Dynamic Island presentation requires an iPhone model with Dynamic Island.
+- The ActivityKit status updates while the remote page is active and polling the TV. iOS controls how long Live Activities remain visible.
+- The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
+- The native app hides the browser and system chrome while remote controls are on screen. The page still respects display cutouts and home-indicator safe areas.
+- Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.

@@ -1,0 +1,51 @@
+name: DreamOSRemote
+options:
+  bundleIdPrefix: com.dreamos
+  deploymentTarget:
+    iOS: "16.1"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  DreamOSRemote:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/App
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreamos.webmote
+        PRODUCT_NAME: DreamOS Remote
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      properties:
+        CFBundleDisplayName: DreamOS Remote
+        NSSupportsLiveActivities: true
+        NSLocalNetworkUsageDescription: Connect to your TV on your local network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIUserInterfaceStyle: Dark
+        UIRequiresFullScreen: true
+    dependencies:
+      - target: DreamOSRemoteLiveActivity
+  DreamOSRemoteLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/LiveActivity
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dreamos.webmote.liveactivity
+        PRODUCT_NAME: DreamOSRemoteLiveActivity
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      properties:
+        CFBundleDisplayName: DreamOS Remote Activity
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

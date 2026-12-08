@@ -49,6 +49,19 @@ The default dock order is Netflix, YouTube, Prime Video, Max, Spotify, and an HD
 5. These app IDs are examples and vary by country and device. Override the dock with `--dock` to match your
 installed apps. The template does not disable or uninstall any apps.
 
+## iPhone remote app
+
+The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds iPhone haptics, and
+shows the TV name, current app and volume in a Live Activity. On first launch, enter the Webmote address shown
+on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
+install or host software on the TV.
+
+To build an unsigned IPA, push a change to this repository or manually run **Build unsigned iOS IPA** from the
+GitHub Actions tab, then download the `DreamOSRemote-unsigned-IPA` artifact from the completed run. Sign the IPA
+with your own Apple signing method before installing it. The build uses GitHub's macOS runner because Apple's
+iOS SDK and Xcode are required. Dynamic Island presentation requires a compatible iPhone; Live Activities need
+iOS 16.1 or newer. See [`ios/README.md`](ios/README.md) for details.
+
 ## What you need
 
 - A computer on the same Wi-Fi as the TV with Python 3, git and ffmpeg (for sounds).

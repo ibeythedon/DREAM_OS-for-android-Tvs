@@ -1,0 +1,44 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/DreamOSRemote/**"
+      - ".github/workflows/ios-unsigned-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios/DreamOSRemote
+        run: xcodegen generate
+      - name: Build unsigned app
+        working-directory: ios/DreamOSRemote
+        run: >-
+          xcodebuild -project DreamOSRemote.xcodeproj -scheme DreamOSRemote
+          -sdk iphoneos -configuration Release -destination 'generic/platform=iOS'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          -derivedDataPath build build
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="ios/DreamOSRemote/build/Build/Products/Release-iphoneos/DreamOS Remote.app"
+          test -d "$app_path"
+          mkdir -p out/Payload
+          ditto "$app_path" "out/Payload/DreamOS Remote.app"
+          (cd out && ditto -c -k --norsrc --keepParent Payload DreamOSRemote-unsigned.ipa)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamOSRemote-unsigned-IPA
+          path: out/DreamOSRemote-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
