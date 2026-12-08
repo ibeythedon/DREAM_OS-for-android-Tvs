@@ -40,14 +40,16 @@ struct RemoteControlView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let scale = min(1, max(0.78, geometry.size.height / 700))
-            let padSize = min(min(geometry.size.width * 0.53, geometry.size.height * 0.29), 220)
+            let topInset = max(geometry.safeAreaInsets.top, 52)
+            let bottomInset = max(geometry.safeAreaInsets.bottom, 30)
+            let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
+            let scale = min(1.16, max(0.72, usableHeight / 700))
+            let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.27), 190 * scale)
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
                     header(scale: scale)
                         .frame(height: 84 * scale)
-                    Spacer(minLength: 10 * scale)
                     if model.needsPairing {
                         pairingPanel
                             .frame(maxHeight: .infinity)
@@ -61,15 +63,16 @@ struct RemoteControlView: View {
                         remotePage(padSize: padSize, scale: scale)
                             .frame(maxHeight: .infinity)
                     }
-                    Spacer(minLength: 10 * scale)
                     bottomNavigation(scale: scale)
+                        .frame(height: 58 * scale)
                 }
                 .padding(.horizontal, 18 * scale)
-                .padding(.top, 4 * scale)
-                .padding(.bottom, 5 * scale)
+                .padding(.top, topInset + 4 * scale)
+                .padding(.bottom, bottomInset + 4 * scale)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
             }
         }
+        .ignoresSafeArea(.container, edges: .vertical)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showKeyboard) {
             RemoteKeyboardSheet(model: model)
@@ -270,7 +273,7 @@ struct RemoteControlView: View {
             ForEach(model.favoriteApps) { app in
                 Button { model.launch(app) } label: {
                     HStack(spacing: 5 * scale) {
-                        AppMark(app: app, image: model.icons[app.pkg], size: 25 * scale)
+                        AppMark(app: app, image: model.icons[app.pkg], size: 25 * scale, useVectorMark: true)
                         Text(app.shortLabel)
                             .font(.system(size: 10 * scale, weight: .semibold))
                             .foregroundStyle(RemotePalette.text)
@@ -608,10 +611,33 @@ private struct AppMark: View {
     let app: TVApp
     let image: UIImage?
     var size: CGFloat
+    var useVectorMark = false
 
     var body: some View {
         Group {
-            if let image {
+            if useVectorMark {
+                if app.label.localizedCaseInsensitiveContains("youtube") {
+                    Image(systemName: "play.rectangle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .padding(size * 0.10)
+                        .foregroundStyle(RemotePalette.text)
+                } else if app.label.localizedCaseInsensitiveContains("netflix") {
+                    Text("N")
+                        .font(.system(size: size * 0.86, weight: .heavy, design: .serif))
+                        .foregroundStyle(RemotePalette.text)
+                        .minimumScaleFactor(0.7)
+                } else if app.label.localizedCaseInsensitiveContains("prime") {
+                    Text("prime")
+                        .font(.system(size: size * 0.34, weight: .bold, design: .rounded))
+                        .foregroundStyle(RemotePalette.text)
+                        .minimumScaleFactor(0.65)
+                } else {
+                    Text(app.fallbackMark)
+                        .font(.system(size: size * 0.44, weight: .bold, design: .rounded))
+                        .foregroundStyle(RemotePalette.text)
+                }
+            } else if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
