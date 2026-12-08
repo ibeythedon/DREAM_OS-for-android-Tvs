@@ -5,9 +5,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>DreamOS Remote</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1</string>
+	<string>1.2</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
@@ -19,8 +19,6 @@
 	</dict>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
-	<key>UIStatusBarHidden</key>
-	<true/>
 	<key>UIRequiresFullScreen</key>
 	<true/>
 </dict>

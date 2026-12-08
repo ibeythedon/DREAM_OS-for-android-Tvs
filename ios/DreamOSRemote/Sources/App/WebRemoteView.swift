@@ -97,21 +97,37 @@ struct WebRemoteView: UIViewControllerRepresentable {
           --muted: #a1a1a6 !important; --accent: #e5e5ea !important; --accent-ink: #050505 !important;
         }
         .top { background: rgba(12,12,14,.88) !important; border-color: rgba(255,255,255,.12) !important; }
+        .top #muteBtn { display: grid !important; flex: 0 0 46px; width: 46px; height: 46px; padding: 0; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; background: #18181b; }
         .icon, .round, .rocker, .chip {
           background: rgba(24,24,27,.9) !important; border-color: rgba(255,255,255,.13) !important;
           box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 18px rgba(0,0,0,.4) !important;
         }
-        /* Keep Webmote's square swipe surface: swipes send directions, taps send OK. */
+        /* Reference-style circular D-pad; the touch gesture remains active on its surface. */
         #directionPad, .pad {
           width: min(74vw, 31vh, 276px) !important; aspect-ratio: 1 / 1 !important;
-          border-radius: 28px !important; background: #0a0a0c !important;
+          border-radius: 50% !important; background: #111113 !important;
           border: 1px solid rgba(255,255,255,.14) !important;
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 12px 28px rgba(0,0,0,.48) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 12px 28px rgba(0,0,0,.48) !important;
         }
         #directionPad.is-active, .pad.is-active {
           border-color: rgba(255,255,255,.24) !important;
           box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 12px 28px rgba(0,0,0,.48) !important;
         }
+        .pad .arrow { color: #b8b8bd !important; }
+        .pad .arrow svg { visibility: visible !important; }
+        .pad .arrow:active, .pad .arrow.on { color: #fff !important; }
+        .pad .ok { z-index: 2; color: #f5f5f7 !important; background: #1b1b1e !important; border-color: rgba(255,255,255,.13) !important; }
+        .pad .ok:active, .pad .ok.on { background: #303034 !important; color: #fff !important; }
+        .dreamos-app-dock { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 48px; margin-top: auto; }
+        .dreamos-app-dock button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 24px; background: #171719; color: #f5f5f7; font: 600 13px/1 system-ui,-apple-system,sans-serif; }
+        .dreamos-app-dock img { width: 22px; height: 22px; object-fit: contain; }
+        .dreamos-nav { display: flex; justify-content: space-around; align-items: center; gap: 4px; width: 100%; min-height: 64px; margin-top: 2px; padding: 5px; border: 1px solid rgba(255,255,255,.14); border-radius: 30px; background: #111113; }
+        .dreamos-nav .nav-item { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; border: 0 !important; border-radius: 24px; background: transparent !important; box-shadow: none !important; color: #a1a1a6; font: 11px/1.1 system-ui,-apple-system,sans-serif; }
+        .dreamos-nav .nav-item svg { width: 22px; height: 22px; }
+        .dreamos-nav .nav-item.active { color: #40a9ff; background: #1c1c1f !important; }
+        .dreamos-nav .nav-item .tab-label { display: block; }
+        .dreamos-nav .nav-item.hidden { display: none !important; }
+        .chips { display: none !important; }
         .vol { background: #09090b !important; border-color: rgba(255,255,255,.14) !important; }
         .vol i { background: linear-gradient(90deg, #b9c0cc, #f5f5f7) !important; box-shadow: none !important; }
         .sheet { background: rgba(10,10,12,.98) !important; }
@@ -122,6 +138,74 @@ struct WebRemoteView: UIViewControllerRepresentable {
         #power svg { width: 29px !important; height: 29px !important; }
       `;
       (document.head || document.documentElement).appendChild(style);
+
+      // Keep arrow taps, pad taps and swipes mapped to actual remote commands.
+      const pad = document.getElementById('directionPad');
+      if (pad && !pad.dataset.dreamosArrowInput) {
+        pad.dataset.dreamosArrowInput = 'true';
+        pad.addEventListener('pointerdown', event => {
+          const arrow = event.target.closest && event.target.closest('.arrow');
+          if (!arrow) return;
+          event.preventDefault(); event.stopImmediatePropagation();
+          arrow.setPointerCapture(event.pointerId); arrow.classList.add('on');
+        }, true);
+        pad.addEventListener('pointerup', event => {
+          const arrow = event.target.closest && event.target.closest('.arrow');
+          if (!arrow) return;
+          event.preventDefault(); event.stopImmediatePropagation(); arrow.classList.remove('on');
+          arrow.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        }, true);
+        pad.addEventListener('pointercancel', event => {
+          const arrow = event.target.closest && event.target.closest('.arrow');
+          if (arrow) arrow.classList.remove('on');
+        }, true);
+      }
+
+      // Reuse existing app, keyboard and Settings actions in a compact bottom bar.
+      const app = document.querySelector('.app'), chips = document.querySelector('.chips');
+      const appsButton = document.getElementById('appsBtn'), keyboardButton = document.getElementById('kbBtn');
+      const settingsButton = document.querySelector('.top [data-key="settings"]');
+      const top = document.querySelector('.top'), muteButton = document.getElementById('muteBtn');
+      if (top && muteButton && !muteButton.dataset.dreamosPlaced) {
+        muteButton.dataset.dreamosPlaced = 'true';
+        top.insertBefore(muteButton, top.querySelector('#fullBtn') || settingsButton || null);
+      }
+      if (app && chips && !document.querySelector('.dreamos-nav')) {
+        const nav = document.createElement('nav'); nav.className = 'dreamos-nav'; nav.setAttribute('aria-label', 'Remote navigation');
+        const remoteButton = document.createElement('button'); remoteButton.className = 'nav-item active';
+        remoteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 6h4M10 17.5h4"/></svg><span class="tab-label">Remote</span>';
+        remoteButton.addEventListener('click', () => { document.querySelectorAll('.scrim').forEach(sheet => sheet.classList.add('hidden')); nav.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active')); remoteButton.classList.add('active'); });
+        nav.appendChild(remoteButton);
+        [[appsButton, 'Apps'], [keyboardButton, 'Keyboard'], [settingsButton, 'Settings']].forEach(([button, label]) => {
+          if (!button) return;
+          button.classList.add('nav-item'); button.classList.remove('chip', 'icon');
+          let text = button.querySelector('.tab-label');
+          if (!text) { text = document.createElement('span'); text.className = 'tab-label'; text.textContent = label; button.appendChild(text); }
+          nav.appendChild(button);
+        });
+        app.appendChild(nav);
+        chips.setAttribute('aria-hidden', 'true');
+      }
+
+      // Show only shortcuts for apps the TV itself reports as installed.
+      const side = document.querySelector('.side'), controlRow = side && side.querySelector('.row');
+      if (side && controlRow && !document.querySelector('.dreamos-app-dock')) {
+        const dock = document.createElement('div'); dock.className = 'dreamos-app-dock'; dock.setAttribute('aria-label', 'Favorite apps');
+        side.insertBefore(dock, document.querySelector('.chips'));
+        const key = localStorage.getItem('webmote-key') || '';
+        fetch('/api/apps', { headers: { 'X-Webmote-Key': key } }).then(response => response.ok ? response.json() : []).then(items => {
+          const names = [['YouTube', /youtube/i], ['Netflix', /netflix/i], ['Prime Video', /prime video|amazon.*video/i]];
+          names.forEach(([label, pattern]) => {
+            const item = items.find(candidate => pattern.test(candidate.label || ''));
+            if (!item) return;
+            const button = document.createElement('button'); button.type = 'button'; button.setAttribute('aria-label', 'Open ' + label);
+            const icon = document.createElement('img'); icon.alt = ''; icon.src = '/api/icon/' + encodeURIComponent(item.pkg);
+            const caption = document.createElement('span'); caption.textContent = label; button.append(icon, caption);
+            button.addEventListener('click', () => fetch('/api/launch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Webmote-Key': key }, body: JSON.stringify({ pkg: item.pkg }) }));
+            dock.appendChild(button);
+          });
+        }).catch(() => {});
+      }
     })();
     """#
 
@@ -186,7 +270,7 @@ final class RemoteScreenController: UIViewController {
     private let coordinator: WebRemoteView.Coordinator
     private var webView: WKWebView?
 
-    override var prefersStatusBarHidden: Bool { true }
+    override var prefersStatusBarHidden: Bool { false }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
 

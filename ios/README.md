@@ -33,5 +33,7 @@ The unsigned app can then be packaged under a `Payload/` folder with an `.ipa` s
 - The ActivityKit status updates while the remote page is active and polling the TV. iOS controls how long Live Activities remain visible.
 - On iOS 17 and newer, expand the Dynamic Island to use the volume down/up buttons. These send the paired Webmote volume command over the local network; the pairing key stays in the iPhone Keychain and is not stored in Live Activity data.
 - The iOS app uses only local HTTP/HTTPS connections to the selected TV host. It does not discover or contact other devices.
-- The native app hides the browser and system chrome while remote controls are on screen. The page still respects display cutouts and home-indicator safe areas.
+- The native app hides browser chrome, keeps iOS status indicators visible, and respects display cutouts and home-indicator safe areas.
+- The remote view uses a circular directional pad with tappable arrow buttons and a center OK control, plus the page's swipe gestures. Its quick dock only shows Netflix, YouTube, or Prime Video when the paired TV reports that app as installed.
+- The bottom bar reuses the working Remote, Apps, Keyboard, and Settings actions. Source selection, channel-list, and cast shortcuts are not exposed because the current Webmote service has no corresponding remote actions.
 - Signing, provisioning, and installation on iPhone are not performed by the unsigned build workflow.

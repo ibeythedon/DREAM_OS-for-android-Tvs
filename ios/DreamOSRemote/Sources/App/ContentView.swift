@@ -31,7 +31,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
         .ignoresSafeArea(.all)
-        .statusBarHidden(true)
+        .statusBarHidden(false)
         .persistentSystemOverlays(.hidden)
         .onAppear {
             addressDraft = savedAddress
