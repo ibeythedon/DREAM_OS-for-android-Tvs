@@ -27,6 +27,13 @@ jobs:
           -sdk iphoneos -configuration Release -destination 'generic/platform=iOS'
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           -derivedDataPath build build
+      - name: Build iOS Simulator app
+        working-directory: ios/DreamOSRemote
+        run: >-
+          xcodebuild -project DreamOSRemote.xcodeproj -scheme DreamOSRemote
+          -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          -derivedDataPath simulator-build build
       - name: Package unsigned IPA
         shell: bash
         run: |
@@ -36,9 +43,26 @@ jobs:
           mkdir -p out/Payload
           ditto "$app_path" "out/Payload/DreamOS Remote.app"
           (cd out && ditto -c -k --norsrc --keepParent Payload DreamOSRemote-unsigned.ipa)
+      - name: Capture full-screen Simulator preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          device_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((d["udid"] for group in data["devices"].values() for d in group if d["isAvailable"] and d["name"].startswith("iPhone")), ""))')"
+          test -n "$device_id"
+          xcrun simctl boot "$device_id" || true
+          xcrun simctl bootstatus "$device_id" -b
+          app_path="ios/DreamOSRemote/simulator-build/Build/Products/Debug-iphonesimulator/DreamOS Remote.app"
+          test -d "$app_path"
+          xcrun simctl install "$device_id" "$app_path"
+          xcrun simctl launch "$device_id" com.dreamos.webmote -tvAddress http://127.0.0.1:1
+          sleep 3
+          mkdir -p out
+          xcrun simctl io "$device_id" screenshot out/remote-simulator.png
       - uses: actions/upload-artifact@v4
         with:
           name: DreamOSRemote-unsigned-IPA
-          path: out/DreamOSRemote-unsigned.ipa
+          path: |
+            out/DreamOSRemote-unsigned.ipa
+            out/remote-simulator.png
           if-no-files-found: error
           retention-days: 14

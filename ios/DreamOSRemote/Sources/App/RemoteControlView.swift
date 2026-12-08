@@ -40,12 +40,13 @@ struct RemoteControlView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let topInset = max(geometry.safeAreaInsets.top, 58)
+            // Some hosting contexts report an oversized top safe area; cap it to the phone status region.
+            let topInset = min(max(geometry.safeAreaInsets.top, 52), 64)
             // The app hides the home indicator, so keep the dock flush to the bottom edge.
             let bottomInset: CGFloat = 0
             let usableHeight = max(0, geometry.size.height - topInset - bottomInset)
-            let scale = min(1.16, max(0.72, usableHeight / 700))
-            let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.27), 190 * scale)
+            let scale = min(1.16, max(0.72, usableHeight / 720))
+            let padSize = min(min(geometry.size.width * 0.46, usableHeight * 0.26), 190 * scale)
             ZStack {
                 RemotePalette.black.ignoresSafeArea()
                 VStack(spacing: 0) {
@@ -300,58 +301,44 @@ struct RemoteControlView: View {
     }
 
     private func directionPad(size: CGFloat) -> some View {
-        ZStack {
-            Circle()
-                .fill(RemotePalette.panel)
-                .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1.5))
-                .shadow(color: .white.opacity(0.025), radius: 2, y: 1)
-
-            directionButton("chevron.up", command: "up")
-                .frame(width: size * 0.34, height: size * 0.28)
-                .position(x: size / 2, y: size * 0.16)
-            directionButton("chevron.left", command: "left")
-                .frame(width: size * 0.28, height: size * 0.34)
-                .position(x: size * 0.16, y: size / 2)
-            directionButton("chevron.right", command: "right")
-                .frame(width: size * 0.28, height: size * 0.34)
-                .position(x: size * 0.84, y: size / 2)
-            directionButton("chevron.down", command: "down")
-                .frame(width: size * 0.34, height: size * 0.28)
-                .position(x: size / 2, y: size * 0.84)
-
-            Button { model.send("ok") } label: {
-                Text("OK")
-                    .font(.system(size: size * 0.085, weight: .medium))
-                    .foregroundStyle(RemotePalette.text)
-                    .frame(width: size * 0.36, height: size * 0.36)
-                    .background(RemotePalette.button, in: Circle())
-                    .overlay(Circle().stroke(RemotePalette.line, lineWidth: 1))
+        let pad = RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+        return ZStack {
+            pad.fill(RemotePalette.button)
+            pad.fill(.ultraThinMaterial).opacity(0.42)
+            pad.fill(LinearGradient(
+                colors: [Color.white.opacity(0.10), Color.white.opacity(0.025), Color.black.opacity(0.18)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ))
+            VStack(spacing: size * 0.035) {
+                Image(systemName: "hand.draw")
+                    .font(.system(size: size * 0.18, weight: .light))
+                Text("SWIPE OR TAP")
+                    .font(.system(size: size * 0.055, weight: .medium))
+                    .tracking(1.1)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("OK")
+            .foregroundStyle(RemotePalette.text.opacity(0.62))
+            pad.strokeBorder(Color.white.opacity(0.19), lineWidth: 1)
+            pad.strokeBorder(LinearGradient(
+                colors: [Color.white.opacity(0.16), .clear, Color.white.opacity(0.05)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ), lineWidth: 1)
         }
         .frame(width: size, height: size)
-        .contentShape(Circle())
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+        .contentShape(pad)
+        .gesture(DragGesture(minimumDistance: 0).onEnded { value in
             let dx = value.translation.width
             let dy = value.translation.height
-            guard hypot(dx, dy) > 30 else { return }
-            model.send(abs(dx) > abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"))
+            if hypot(dx, dy) < 24 {
+                model.send("ok")
+            } else {
+                model.send(abs(dx) > abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"))
+            }
         })
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Directional control")
-    }
-
-    private func directionButton(_ symbol: String, command: String) -> some View {
-        Button { model.send(command) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(RemotePalette.muted)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(command.capitalized)
+        .accessibilityElement()
+        .accessibilityLabel("Swipe navigation pad")
+        .accessibilityHint("Swipe in a direction to navigate, or tap to select.")
     }
 
     private var volumeReadout: some View {
