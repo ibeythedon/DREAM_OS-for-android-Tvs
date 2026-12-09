@@ -57,7 +57,7 @@ shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a 
 <p align="center"><img src="ios/releases/DreamOSRemote-v2.0-preview.png" alt="DreamOS Remote 2.0 iPhone simulator preview" width="320"></p>
 On first launch, enter the Webmote address shown
 on your TV and pair with its PIN. Your phone and TV must be on the same local network. The iOS app does not
-install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.2 update; brightness also requires allowing Webmote to modify system settings on the TV.
+install or host software on the TV. The brightness slider and HDMI 1 shortcut require the DreamOS Webmote host v0.8.3 update; brightness also requires allowing Webmote to modify system settings on the TV.
 
 To build an unsigned IPA, push a change to this repository or manually run **Build unsigned iOS IPA** from the
 GitHub Actions tab, then download the `DreamOSRemote-unsigned-IPA` artifact from the completed run. Sign the IPA

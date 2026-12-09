@@ -1,12 +1,12 @@
 # DreamOS TV companion host
 
-The DreamOS iPhone remote talks to Webmote running on the TV. Host v0.8.2 improves D-pad navigation in Android Settings and apps by using accessibility focus when ordinary TV focus is unavailable, and adds a tap fallback for focused views that reject click actions. It includes the two TV-side features used by remote 2.0:
+The DreamOS iPhone remote talks to Webmote running on the TV. Host v0.8.3 improves D-pad navigation in Android Settings and apps by using accessibility focus when ordinary TV focus is unavailable, a tap fallback for focused views that reject click actions, and a directional screen-swipe fallback for apps with no accessible focus nodes. An app must accept touch gestures for that last fallback to move its selection. It includes the two TV-side features used by remote 2.0:
 
 - A paired `POST /api/brightness` control (0–100%), gated by Android's **Modify system settings** access.
 - A paired `POST /api/input` control for HDMI 1, which is the PlayStation 5 input on the documented TCL RT2851 setup.
 - Interactive-window lookup plus a spatial focus fallback for Settings screens that do not expose useful focus-search results.
 
-It does not replace or disable the stock launcher or any TV package. The v0.8.2 APK is attached to DreamOS Remote 2.0.2; v0.8.1 remains attached to 2.0.1, and v0.8.0 to 2.0. Build v0.8.2 from the source patch below.
+It does not replace or disable the stock launcher or any TV package. The v0.8.1 APK is attached to DreamOS Remote 2.0.1. Build v0.8.3 from the source patch below; older host patch files are retained for earlier versions.
 
 ## Build from source
 
@@ -16,7 +16,7 @@ The source patch is based on the MIT-licensed [Webmote](https://github.com/maxha
 git clone https://github.com/maxhayim/webmote.git webmote
 cd webmote
 git checkout 8f17fecce7baa7aa218cd1e47e873fc05eef2f4a
-git apply ..\DREAM_OS-for-android-Tvs\android-host\DreamOS-Webmote-host-v0.8.2.patch
+git apply ..\DREAM_OS-for-android-Tvs\android-host\DreamOS-Webmote-host-v0.8.3.patch
 ```
 
 Build with JDK 17 and Android SDK Platform 34:
