@@ -40,36 +40,38 @@ struct DreamOSRemoteLiveActivity: Widget {
                     Text(context.attributes.tvName).font(.headline).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        HStack {
-                            Label("Volume", systemImage: "speaker.wave.2.fill")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(context.state.volume) / \(max(context.state.maxVolume, 1))")
-                                .font(.caption.monospacedDigit().weight(.semibold))
-                        }
+                    HStack(spacing: 10) {
                         if #available(iOS 17.0, *) {
-                            HStack(spacing: 4) {
-                                ForEach(0...10, id: \.self) { step in
-                                    let maxVolume = max(context.state.maxVolume, 1)
-                                    let target = Int((Double(maxVolume) * Double(step) / 10).rounded())
-                                    Button(intent: WebmoteVolumeIntent(level: target)) {
-                                        Capsule()
-                                            .fill(target > 0 && target <= context.state.volume ? Color.white : Color.white.opacity(0.15))
-                                            .frame(height: 8)
-                                            .frame(maxWidth: .infinity, minHeight: 28)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(!context.state.connected)
-                                    .accessibilityLabel("Set volume to \(step * 10) percent")
-                                }
+                            Button(intent: WebmoteVolumeIntent(delta: -1)) {
+                                Image(systemName: "minus")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .frame(width: 42, height: 38)
+                                    .background(Color.white.opacity(0.1), in: Capsule())
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
                             }
+                            .buttonStyle(.plain)
+                            .disabled(!context.state.connected)
+                            .accessibilityLabel("Volume down")
                         }
-                        Text(context.state.connected ? context.state.application : "TV unavailable")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(spacing: 2) {
+                            Label("\(context.state.volume)", systemImage: "speaker.wave.2.fill")
+                                .font(.subheadline.monospacedDigit())
+                            Text(context.state.connected ? context.state.application : "TV unavailable")
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        if #available(iOS 17.0, *) {
+                            Button(intent: WebmoteVolumeIntent(delta: 1)) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .frame(width: 42, height: 38)
+                                    .background(Color.white.opacity(0.1), in: Capsule())
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!context.state.connected)
+                            .accessibilityLabel("Volume up")
+                        }
                     }
                 }
             } compactLeading: {

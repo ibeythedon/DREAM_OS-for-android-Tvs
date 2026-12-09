@@ -52,7 +52,7 @@ installed apps. The template does not disable or uninstall any apps.
 ## iPhone remote app
 
 The optional iOS app opens the Webmote page hosted by your TV in a full-screen view, adds stronger iPhone haptics, and
-shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a brightness slider and a PlayStation HDMI 1 shortcut; expanded Dynamic Island volume uses eleven tap-to-set levels because iOS does not provide a draggable Live Activity slider. Version 2.0.2 sends brightness changes while the slider moves, reflects mute state in the header, and uses the PlayStation PS mark with a shorter dock label. The companion host adds accessibility-focus and tap fallbacks for Settings and apps. The brightness and HDMI controls require the companion host update documented in [`android-host/README.md`](android-host/README.md). It includes a minimal matching app icon.
+shows the TV name, current app and volume in a Live Activity. Remote 2.0 adds a brightness slider and a PlayStation HDMI 1 shortcut; the expanded Dynamic Island has one-step volume down and up buttons. Version 2.0.2 sends brightness changes while the slider moves, reflects mute state in the header, and uses the PlayStation PS mark with a shorter dock label. Version 2.0.3 restores the earlier Dynamic Island volume buttons. The companion host adds accessibility-focus and touch fallbacks for Settings and apps. The brightness and HDMI controls require the companion host update documented in [`android-host/README.md`](android-host/README.md). It includes a minimal matching app icon.
 
 <p align="center"><img src="ios/releases/DreamOSRemote-v2.0-preview.png" alt="DreamOS Remote 2.0 iPhone simulator preview" width="320"></p>
 On first launch, enter the Webmote address shown
